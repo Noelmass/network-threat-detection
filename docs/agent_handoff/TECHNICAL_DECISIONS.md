@@ -59,13 +59,35 @@ This log records architectural and workflow decisions along with their source (*
 - **Decision:** Verify capture readability with `tshark -r <file> -n -q` (no `-c 1` cap, no DNS resolution via `-n`, quiet output via `-q`).
 - **Reasoning:** Reading the whole file catches mid-file truncation or corruption that `-c 1` would miss, while `-q` avoids buffering large packet dumps and `-n` keeps processing strictly offline without name lookups.
 
-### TD-12: PCAP Builder Design (Proposed — Awaiting Approval)
-- **Source:** AI Recommendation (Task 3 proposal; **not yet approved or implemented**)
-- **Proposed approach:**
-  - Create only `src/pcap/builder.py` and `tests/test_pcap_builder.py` without modifying `src/pcap/inventory.py`.
-  - Reuse `inventory.validate_pcap()` for both pre-build source checks and post-merge PCAPNG verification.
-  - Keep a local `_run_command` helper in `builder.py` instead of importing private `_run_command` from `inventory.py`.
-  - Use `tempfile.TemporaryDirectory()` for intermediate files and atomic replace for output/manifest writes.
-  - Default `manifest_path` to `output_path.with_suffix(".manifest.json")` and enforce overwrite protection on both output and manifest.
-  - Reject output/manifest collisions with any source path even when `overwrite=True`.
-- **Status:** Pending explicit user approval.
+### TD-12: PCAP Builder Design (`src/pcap/builder.py`)
+- **Source:** AI Recommendation (`TASK-003` proposal), approved with 4 user adjustments and **IMPLEMENTED** (commit `907d83f`).
+- **Implemented approach:**
+  - Created `src/pcap/builder.py` and `tests/test_pcap_builder.py` without modifying `src/pcap/inventory.py` or `src/pcap/__init__.py`.
+  - Reuses `inventory.validate_pcap()` for both pre-build source checks and post-merge PCAPNG verification.
+  - Keeps a local `_run_command` helper in `builder.py` instead of importing private `_run_command` from `inventory.py`.
+  - Adds transactional overwrite safety (same-filesystem backups + rollback on failure), same-filesystem `tempfile.TemporaryDirectory(dir=...)` staging, portable manifest paths (project-relative inside repo, bare filename outside), and strict `.pcapng` extension & format enforcement.
+  - Rejects output/manifest collisions with any source path even when `overwrite=True`.
+- **Status:** Implemented (`tests/test_pcap_builder.py`: initial `11 passed, 3 failed`, final `14 passed, 0 failed`; full suite not yet rerun together).
+
+### TD-13: Final Four-Module Detection Scope & Excluded Categories
+- **Source:** User Decision (`2026-12-20`)
+- **Decision:** Prototype implements **exact four** detection modules:
+  1. DDoS Detection
+  2. Botnet C2 Beaconing Detection
+  3. DGA Domain Detection
+  4. Port Scanning Detection
+  Categories **completely out of scope**: DNS Tunnelling, Malware Inside Encrypted Sessions, and Data Exfiltration.
+- **Reasoning:** Keeps prototype scope focused, demonstrable, and aligned with verified datasets and reproducible offline features. No placeholders, models, or dashboard entries may be built for excluded categories.
+
+### TD-14: Approved Detection Approaches & Feature-Matching Rule
+- **Source:** User Decision (`2026-12-20`)
+- **Decision:**
+  - **DDoS / Port Scanning:** Statistical flow-window / fan-out analysis, plus ML (e.g., optional Random Forest for port scanning) only when compatible labelled training data matches runtime inference features.
+  - **Botnet C2 Beaconing:** Inter-arrival intervals, coefficient of variation, and destination consistency against CTU-13 Scenario 42 (supplementary: CTU Mixed Capture 1); synthetic fixtures allowed for unit logic if clearly labelled synthetic.
+  - **DGA:** Character-level TF-IDF n-grams + Logistic Regression trained on `dga_domains_sample.csv` (entropy as supporting evidence), keeping CSV training strictly separate from packet-level testing against CTU Normal DNS.
+  - **No premature ML lock-in:** Do not commit to a specific ML model if training features cannot be reproduced at inference time.
+  - **TLS/unnecessary protocols:** Do not extract TLS or unrelated protocols as separate detection features.
+
+### TD-15: Traffic Corpus Scope & Deferred Datasets
+- **Source:** User Decision (`2026-12-20`)
+- **Decision:** Use the 5 verified captures (`CIC-IDS2017 Friday`, `CTU-13 Scenario 42`, `CTU Mixed Capture 1`, `CTU Normal DNS`, `CTU-Normal-20`) plus `dga_domains_sample.csv`. **Defer `CIC-Bell-DNS-EXF-2021`** (do not download or use). Do not acquire additional datasets without explicit user approval. Preserve original captures unchanged; keep `CTU-Normal-20` on relative timestamps during future replay.

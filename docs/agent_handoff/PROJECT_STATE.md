@@ -1,6 +1,6 @@
 # Project State
 
-**Last updated:** `2026-12-20` (recorded after `TASK-003` implementation commit `907d83f` during handoff doc update; working tree will show the 6 updated `docs/agent_handoff/` files uncommitted until reviewed).
+**Last updated:** `2026-12-20` (recorded during recovery of the interrupted architecture/corpus finalization task at HEAD `62305da`; working tree holds uncommitted approved documentation and corpus manifest updates awaiting user review).
 
 ## Project Objective
 
@@ -8,14 +8,31 @@ Build a **strictly passive, AI-powered Network Threat Detection System** in Pyth
 
 The system must never capture live traffic, open sockets, inject/replay packets onto networks, attack, probe, scan, or decrypt payloads.
 
+## Final Approved Detection Scope
+
+- **In scope (exactly four detection modules):**
+  1. **DDoS Detection**
+  2. **Botnet C2 Beaconing Detection**
+  3. **DGA Domain Detection**
+  4. **Port Scanning Detection**
+- **Explicitly excluded (out of scope — do not implement placeholders, models, or dashboard entries):**
+  1. **DNS Tunnelling**
+  2. **Malware Inside Encrypted Sessions**
+  3. **Data Exfiltration**
+- **Deferred dataset:** `CIC-Bell-DNS-EXF-2021` (do not download or use).
+
 ## Current Development Stage
 
-- **Active stage (`AGENTS.md` Section 10):** PCAP Management Foundation (Stage 1).
-- Immediate stage objectives:
+- **Completed stage:** PCAP Management Foundation (`src/pcap/inventory.py` and `src/pcap/builder.py`) and initial **Traffic Corpus Acquisition & Verification** (5 PCAP/PCAPNG captures validated via `inventory.validate_pcap` + 1 verified DGA Domains CSV; see [`docs/TRAFFIC_CORPUS.md`](../TRAFFIC_CORPUS.md) and [`data/manifests/corpus_sources.yaml`](../../data/manifests/corpus_sources.yaml)).
+- **Next development stage (`AGENTS.md` Section 10):** **Offline Network Traffic Extraction**:
+  1. Zeek installation and offline PCAP analysis (`-r` mode; connection metadata and DNS event extraction for DGA; no separate TLS detection features).
+  2. CICFlowMeter installation and offline flow extraction (for DDoS and port scanning).
+  3. Inspection of actual runtime feature schemas and basic event outputs.
+- Stage 1 objectives summary:
   1. PCAP inventory and validation — **Completed** (`src/pcap/inventory.py`, commit `f569a7c`)
   2. Offline PCAP construction and merging (PCAP Builder) — **Completed / IMPLEMENTED** (`src/pcap/builder.py`, commit `907d83f`)
-  3. Scenario manifest generation — **Implemented (JSON build manifest in `src/pcap/builder.py`)**; broader scenario dataset workflows remain pending
-  4. PCAP integrity verification — **Implemented** (SHA-256 hashing + `capinfos`/`tshark` verification in `inventory.py`, reused pre- and post-merge by `builder.py`)
+  3. Scenario manifest generation — **Implemented (JSON build manifest in `src/pcap/builder.py`)**; corpus catalog manifest created at `data/manifests/corpus_sources.yaml`
+  4. PCAP integrity verification — **Implemented** (SHA-256 + `capinfos`/`tshark` verification in `inventory.py`, verified against all 5 acquired real captures and reused by `builder.py`)
 
 ## Task Status Breakdown
 
@@ -37,22 +54,35 @@ The system must never capture live traffic, open sockets, inject/replay packets 
    - Implemented: source capture validation (reusing `inventory.validate_pcap`), timestamp adjustment using Editcap (positive and negative offsets, only when non-zero), PCAPNG merging using Mergecap, ground-truth JSON manifest generation, SHA-256 integrity checks, transactional overwrite protection with backup/rollback, same-filesystem temporary staging and cleanup, portable manifest paths (project-relative inside repo, bare filename outside), and `.pcapng` output extension & format validation.
    - Initial Builder test run: **11 passed, 3 failed** in `10.32s` (3 test-assertion mismatches only; no changes to `builder.py`).
    - Final Builder test run: **14 passed, 0 failed** in `7.56s`.
-   - **Important:** The **complete test suite** (including `tests/test_pcap_inventory.py` alongside `tests/test_pcap_builder.py`) has **not yet been rerun** after `TASK-003`.
+6. **Task 5 — Handoff Documentation Update (Post `TASK-003`)** (`2026-12-20`, committed in `1c5a53e` and `62305da`):
+   - Updated handoff docs to reflect `TASK-003` completion and `ARCHITECTURE.md` status.
+7. **Task 6 — CTU-Normal-20 Timestamp Anomaly Record** (`2026-12-20`, uncommitted):
+   - Recorded `ANOMALOUS_EPOCH_TIMESTAMPS` (`1970-01-01`) for `data/raw/ctu_normal_https/2017-04-30_win-normal.pcap` in `KNOWN_ISSUES.md` (subsequently also recorded in `TRAFFIC_CORPUS.md` and `corpus_sources.yaml`). Original PCAP preserved unchanged; relative timestamps required for future replay.
+8. **Task 7 — Dataset Artifact Security Audit** (`2026-12-20`, uncommitted):
+   - Created `docs/security/DATASET_ARTIFACT_AUDIT.md` (static read-only audit of all 10 files under `data/raw/`; 0 executables, 0 archives, ClamAV unavailable). Original snapshot preserved with a dated post-download addendum for `CIC-IDS2017 Friday`.
+9. **Task 8 — Finalize Detection Scope & Traffic Corpus Verification (Recovered & Completed)** (`2026-12-20`, uncommitted):
+   - Locked in the 4 approved detection modules and 3 explicitly excluded categories (`AGENTS.md`, `ARCHITECTURE.md`, `TECHNICAL_DECISIONS.md`).
+   - Verified all 5 acquired PCAP/PCAPNG captures with `inventory.validate_pcap` — including full verification of `data/raw/cic_ids2017/Friday-WorkingHours.pcapng` (`8,839,309,056` bytes, SHA-256 exact match, `9,997,874` packets, `is_valid=True`, `capinfos_ok=True`, `tshark_ok=True`).
+   - Verified `data/raw/dga_reference/dga_domains_sample.csv` (`294,998` bytes, `10,000` lines, `5,019 legit`, `4,981 dga`, `26` label-source pairs).
+   - Created `docs/TRAFFIC_CORPUS.md` and `data/manifests/corpus_sources.yaml`.
+   - Updated the six living handoff documents and added the post-download addendum to `DATASET_ARTIFACT_AUDIT.md`.
 
 ### In-Progress Tasks
-- **Handoff Documentation Update (`docs/agent_handoff/`):** Updated 6 living documents to record `TASK-003` completion; awaiting user review before committing.
+- **Review & commit of approved documentation/manifest updates:** All Task 6–9 documentation and corpus manifest changes are complete locally and awaiting user review before committing.
 
 ### Pending Tasks (Not Started)
-- Rerun the **complete test suite** (`.venv/bin/python -m pytest -v`) to verify `tests/test_pcap_inventory.py` and `tests/test_pcap_builder.py` together.
+- **Optional full pytest suite run:** `.venv/bin/python -m pytest -v` (running `tests/test_pcap_inventory.py` and `tests/test_pcap_builder.py` together has **not yet been rerun** after `TASK-003`).
 - Optionally export `builder.py` symbols from `src/pcap/__init__.py` (only if explicitly approved).
-- Install and configure **Zeek** and **CICFlowMeter**.
-- Build offline PCAP extraction pipelines (Zeek log parsing, CICFlowMeter flow extraction).
+- **Next development stage — Offline Network Traffic Extraction:**
+  - Install and configure **Zeek** (offline `-r` mode; connection metadata and DNS event extraction for DGA; no separate TLS detection features).
+  - Install and configure **CICFlowMeter** (offline bidirectional flow extraction for DDoS and port scanning).
+  - Inspect actual extracted runtime feature schemas and basic event outputs.
 - Event normalization and feature engineering (Pandas, NumPy).
-- Classical ML detection models (Scikit-learn) and model persistence (Joblib).
+- Detection modules (strictly the 4 approved modules: DDoS, Botnet C2 Beaconing, DGA Domain, Port Scanning) and ML model persistence (Joblib) where training features match runtime features.
 - Alert engine and SQLite alert storage.
-- Offline event replay mechanism (replaying structured events, not raw packets).
-- Streamlit + Plotly dashboard.
-- Assemble controlled benign and simulated/labelled public PCAP datasets in ignored `data/` directories.
+- Offline event replay mechanism (replaying structured events, not raw packets; relative timestamps for `CTU-Normal-20`).
+- Streamlit + Plotly dashboard (only the 4 approved detection modules).
+- Optional acquisition of a compatible labelled **CIC-IDS2017 Friday** flow CSV dataset (only if explicitly approved).
 
 ## Existing Source Files
 
@@ -69,19 +99,36 @@ The system must never capture live traffic, open sockets, inject/replay packets 
 
 ## Other Repository Files
 
-- [`AGENTS.md`](../../AGENTS.md) (142 lines) — project instructions and strict boundaries.
+- [`AGENTS.md`](../../AGENTS.md) (162 lines) — project instructions, final 4-module scope, exclusions, safety rules, and Stage 2 status.
 - [`README.md`](../../README.md) (1 line) — placeholder title (`# network-threat-detection`).
 - [`requirements.txt`](../../requirements.txt) (11 lines) — pinned Python packages matching `.venv`.
 - [`.gitignore`](../../.gitignore) (10 lines) — ignores `.venv/`, `__pycache__/`, `*.pyc`, `.env`, `data/raw/`, `data/processed/`, `data/sample_pcaps/`, `models/*.joblib`, `logs/`, `.pytest_cache/`.
+- [`docs/TRAFFIC_CORPUS.md`](../TRAFFIC_CORPUS.md) — verified corpus catalog and detection-module mapping.
+- [`docs/security/DATASET_ARTIFACT_AUDIT.md`](../security/DATASET_ARTIFACT_AUDIT.md) — static read-only security audit snapshot + dated post-download addendum for `CIC-IDS2017 Friday`.
+- [`data/manifests/corpus_sources.yaml`](../../data/manifests/corpus_sources.yaml) — machine-readable corpus manifest (tracked; not ignored by `.gitignore`).
 
-*(Directories `data/`, `models/`, and `logs/` do not exist yet.)*
+## Traffic Corpus Status Summary
+
+| Dataset | Artifact | Status |
+| --- | --- | --- |
+| **CIC-IDS2017 Friday** | `data/raw/cic_ids2017/Friday-WorkingHours.pcapng` | **Acquired & Verified** (`8,839,309,056` bytes, `9,997,874` pkts, PCAPNG, SHA-256 exact match, `is_valid=True`) |
+| **CTU-13 Scenario 42** | `data/raw/ctu_botnet42/botnet-capture-20110810-neris.pcap` | **Acquired & Verified** (`58,266,506` bytes, `323,154` pkts, PCAP, `is_valid=True`) |
+| **CTU Mixed Capture 1** | `data/raw/ctu_mixed_adware/2015-07-28_mixed.pcap` | **Acquired & Verified** (`893,718,425` bytes, `1,437,980` pkts, PCAP, `is_valid=True`) |
+| **CTU Normal DNS** | `data/raw/ctu_normal_dns/2015-03-24_capture1-only-dns.pcap` | **Acquired & Verified** (`772,961` bytes, `5,966` pkts, PCAP, `is_valid=True`) |
+| **CTU-Normal-20 HTTPS** | `data/raw/ctu_normal_https/2017-04-30_win-normal.pcap` | **Acquired & Verified** (`282,415,864` bytes, `402,724` pkts, PCAP, `ANOMALOUS_EPOCH_TIMESTAMPS` preserved) |
+| **DGA Domains Sample CSV** | `data/raw/dga_reference/dga_domains_sample.csv` | **Acquired & Verified** (`294,998` bytes, `10,000` lines; CSV, not a PCAP) |
+| **CIC-IDS2017 Friday labelled flow CSV** | — | **Not Yet Acquired** (pending; do not download without approval) |
+| **CIC-Bell-DNS-EXF-2021** | `data/raw/cic_bell_dns/` (empty) | **Deferred** (do not download or use) |
+
+*(Directories `data/raw/`, `data/processed/` (empty), and `data/sample_pcaps/` (empty) exist and are Git-ignored. `models/` and `logs/` do not exist yet.)*
 
 ## Current Git State
 
 - **Branch:** `main` tracking `origin/main`
-- **HEAD commit (before this handoff doc update):** `907d83f` (`Implement offline PCAP builder`)
-- **Working tree before this doc update:** clean (`## main...origin/main`)
-- **Working tree after this doc update:** modified 6 files under `docs/agent_handoff/` (awaiting user review before commit)
+- **HEAD commit:** `62305da` (`Update project handoff after PCAP builder`)
+- **Working tree:** Uncommitted approved documentation and corpus manifest updates (awaiting user review before commit):
+  - Modified: `AGENTS.md`, `docs/agent_handoff/ARCHITECTURE.md`, `docs/agent_handoff/TECHNICAL_DECISIONS.md`, `docs/agent_handoff/PROJECT_STATE.md`, `docs/agent_handoff/TASK_HISTORY.md`, `docs/agent_handoff/PROMPT_ARCHIVE.md`, `docs/agent_handoff/AGENT_RESPONSE_ARCHIVE.md`, `docs/agent_handoff/KNOWN_ISSUES.md`, `docs/agent_handoff/NEXT_AGENT_START_HERE.md`
+  - Untracked: `data/manifests/corpus_sources.yaml`, `docs/TRAFFIC_CORPUS.md`, `docs/security/DATASET_ARTIFACT_AUDIT.md`
 
 Recent commits (oldest to newest):
 
@@ -94,6 +141,8 @@ Recent commits (oldest to newest):
 | `f569a7c` | `2026-12-20 08:58:18 +0530` | `Add PCAP inventory and validation` | `src/pcap/__init__.py`, `src/pcap/inventory.py`, `tests/test_pcap_inventory.py` |
 | `8839bac` | `2026-12-20` | `Add persistent AI agent handoff documentation` | `docs/agent_handoff/` (10 files) |
 | `907d83f` | `2026-12-20` | `Implement offline PCAP builder` | `src/pcap/builder.py`, `tests/test_pcap_builder.py` |
+| `1c5a53e` | `2026-12-20` | `Update project handoff after PCAP builder` | Handoff docs |
+| `62305da` | `2026-12-20` | `Update project handoff after PCAP builder` | `docs/agent_handoff/ARCHITECTURE.md` |
 
 ## Current Environment Status
 
@@ -114,5 +163,5 @@ See [`ENVIRONMENT.md`](ENVIRONMENT.md) for complete versions and details.
   - Initial run: `.venv/bin/python -m pytest -v tests/test_pcap_builder.py` → `11 passed, 3 failed in 10.32s` (all 3 failures were test-assertion issues; fixed in `tests/test_pcap_builder.py`)
   - Final run: `.venv/bin/python -m pytest -v tests/test_pcap_builder.py` → `14 passed, 0 failed in 7.56s`
 - **Complete test suite status:** The **complete test suite** (running `tests/test_pcap_inventory.py` and `tests/test_pcap_builder.py` together) has **not yet been rerun** after `TASK-003`.
-- **Scope caveat:** Tests ran only against synthetic offline captures generated via Scapy's `wrpcap()` / `wrpcapng()` inside temporary directories; no real sample PCAP files existed in the repository.
-- **Note for next agent:** Treat these as previously reported results and re-run the complete pytest suite when resuming (see [`NEXT_AGENT_START_HERE.md`](NEXT_AGENT_START_HERE.md)).
+- **Scope caveat:** Automated pytest suites ran against synthetic offline captures generated via Scapy's `wrpcap()` / `wrpcapng()` inside temporary directories. Additionally, `src.pcap.inventory.validate_pcap` has now been executed directly against all **5 acquired real PCAP/PCAPNG captures** (all `is_valid=True`, `capinfos_ok=True`, `tshark_ok=True`); `src/pcap/builder.py` has not yet been run against real captures.
+- **Note for next agent:** Treat prior pytest outputs as previously reported results and run the full suite (`.venv/bin/python -m pytest -v`) when resuming (see [`NEXT_AGENT_START_HERE.md`](NEXT_AGENT_START_HERE.md)).

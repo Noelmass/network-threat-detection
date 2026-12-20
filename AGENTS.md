@@ -46,6 +46,25 @@ Core components:
 
 Do not introduce React, TypeScript, Node.js or alternative application architectures.
 
+### Final Approved Detection Scope
+
+The prototype implements **exactly four** detection modules:
+
+1. **DDoS Detection**
+2. **Botnet C2 Beaconing Detection**
+3. **DGA Domain Detection**
+4. **Port Scanning Detection**
+
+The following categories are **completely OUT OF SCOPE**:
+
+1. **DNS Tunnelling**
+2. **Malware Inside Encrypted Sessions**
+3. **Data Exfiltration**
+
+Do not implement excluded categories, placeholder modules, experimental detectors, ML models, or dashboard entries for them, and do not reintroduce them silently.
+
+CIC-Bell-DNS-EXF-2021 is **deferred** — do not download or use it. Do not acquire further datasets without explicit user approval.
+
 ## 4. Strict Development Boundaries
 
 - Never redesign the project architecture without explicit approval.
@@ -130,13 +149,14 @@ Never claim that code or tests work unless they have actually been executed.
 
 ## 10. Current Development Stage
 
-We are currently beginning the PCAP management foundation.
+PCAP management foundation (`src/pcap/inventory.py` and `src/pcap/builder.py`) is implemented and the initial traffic corpus is acquired and verified (see `docs/TRAFFIC_CORPUS.md` and `data/manifests/corpus_sources.yaml`).
 
-The immediate objectives are:
+The **next technical stage** is **Offline Network Traffic Extraction**:
 
-1. PCAP inventory and validation.
-2. Offline PCAP construction and merging.
-3. Scenario manifest generation.
-4. PCAP integrity verification.
+1. Zeek installation/configuration (offline `-r` mode; connection metadata and DNS event extraction for DGA).
+2. CICFlowMeter installation/configuration (offline bidirectional flow extraction for DDoS and port scanning).
+3. Basic event output inspection.
 
-Do not implement the replay engine, ML models, detection modules or dashboard until explicitly requested.
+TLS and other unnecessary protocol extraction should not become separate detection features.
+
+Do not implement the extraction modules, replay engine, ML models, detection modules or dashboard until explicitly approved.

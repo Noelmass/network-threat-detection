@@ -381,7 +381,7 @@ You have approval to implement the two specified files.
 - **Task identifier:** `TASK-005`
 - **Timestamp:** `2026-12-20T09:19:28+05:30`
 - **Purpose:** Update the six living handoff documents in `docs/agent_handoff/` to record `TASK-003` completion without modifying code, tests, or `AGENTS.md`, and without committing.
-- **Resulting implementation status:** Completed (awaiting user review before committing).
+- **Resulting implementation status:** Completed and committed (`1c5a53e`, follow-up `ARCHITECTURE.md` in `62305da`).
 
 ### Original Prompt
 
@@ -429,4 +429,165 @@ Do not change AGENTS.md.
 Do not commit anything.
 
 Report all documentation changes.
+```
+
+---
+
+## Task 6 — Record CTU-Normal-20 Timestamp Anomaly
+
+- **Task identifier:** `TASK-006`
+- **Timestamp:** `2026-12-20T10:25:07+05:30`
+- **Purpose:** Record the `ANOMALOUS_EPOCH_TIMESTAMPS` (`1970-01-01`) anomaly for `data/raw/ctu_normal_https/2017-04-30_win-normal.pcap` in existing corpus docs.
+- **Resulting implementation status:** Completed (recorded in `docs/agent_handoff/KNOWN_ISSUES.md`; reported `docs/TRAFFIC_CORPUS.md` and `data/manifests/corpus_sources.yaml` missing at that time).
+
+### Original Prompt
+
+```text
+TASK: RECORD CTU NORMAL-20 PCAP TIMESTAMP ANOMALY
+
+Read AGENTS.md and inspect our existing traffic corpus documentation.
+
+We discovered a timestamp anomaly in this downloaded file:
+
+data/raw/ctu_normal_https/2017-04-30_win-normal.pcap
+
+Our inventory module reports:
+
+File size: 282415864 bytes
+Packet count: 402724
+
+Embedded capture start:
+1970-01-01T00:00:00.000070+00:00
+
+Embedded capture end:
+1970-01-01T03:10:42.011831+00:00
+
+Embedded duration:
+11442.011761 seconds
+
+SHA-256:
+c78a00728f115ab8fc495fd395894c43fd90cb61054eb9ef4f2d024658d5ffc5
+
+The dataset documentation identifies the capture as CTU-Normal-20 from April 30, 2017.
+
+TASK:
+1. Locate docs/TRAFFIC_CORPUS.md and data/manifests/corpus_sources.yaml.
+2. If they exist, update the relevant CTU-Normal-20 entry.
+3. If either file does not exist, report that rather than inventing its contents.
+4. Record the timestamp discrepancy and the exact inventory metadata above.
+5. Mark the capture timestamp status as ANOMALOUS_EPOCH_TIMESTAMPS.
+6. Explain that replay should use relative timestamps for this capture.
+7. Preserve the original PCAP unchanged.
+8. Do not apply timestamp offsets yet.
+
+Do not modify source code or tests.
+Do not merge any PCAP files.
+Do not delete or move anything.
+
+Report exactly which documentation files were updated.
+```
+
+---
+
+## Task 7 — Static Security Audit of Downloaded Dataset Files
+
+- **Task identifier:** `TASK-007`
+- **Timestamp:** `2026-12-20T10:26:17+05:30`
+- **Purpose:** Static, read-only audit of all files in `data/raw/`, `data/processed/`, `data/sample_pcaps/`, and staging directories for executables, archives, format mismatches, and ClamAV availability.
+- **Resulting implementation status:** Completed (`docs/security/DATASET_ARTIFACT_AUDIT.md` created; dated post-download Friday addendum appended in `TASK-009`).
+
+### Original Prompt (Key Scope Preserved)
+
+```text
+TASK: SECURITY AUDIT OF DOWNLOADED DATASET FILES
+
+Inspect every downloaded file in ~/network-threat-detection/ across data/raw/, data/processed/, data/sample_pcaps/, and any dataset staging directories.
+Identify Windows/Linux/macOS executables, scripts, archives (and executable members), format/extension mismatches, and encrypted archives.
+Perform static inspection (file signatures, SHA-256, safe archive listings without extraction, check clamscan/freshclam/sigtool and DB status).
+Classify each candidate (MALICIOUS_DETECTED, SUSPICIOUS_EXECUTABLE, ARCHIVE_CONTAINS_EXECUTABLE, UNVERIFIED, NO_DETECTION, NON_EXECUTABLE_DATA).
+Never execute, extract, upload, delete, modify, move, or install anything.
+Create only: docs/security/DATASET_ARTIFACT_AUDIT.md
+```
+
+*(Note: Long rubric/formatting bullets condensed for archive readability; original full prompt exists in the conversation transcript.)*
+
+---
+
+## Task 8 — Finalize Project Architecture and Traffic Corpus Scope
+
+- **Task identifier:** `TASK-008` (interrupted by quota limit; recovered in `TASK-009`)
+- **Timestamp:** `2026-12-20T10:52:22+05:30`
+- **Purpose:** Lock in the 4-module detection scope and 3 excluded categories, validate all PCAPs (including CIC-IDS2017 Friday expected size `8839309056` and SHA-256 `beff0dcce1eebc9b2454582f4dc8ed0ba0112b2c619a710bf03af93147254cd0`) and DGA CSV, create `docs/TRAFFIC_CORPUS.md` and `data/manifests/corpus_sources.yaml`, and update `AGENTS.md` and handoff docs.
+- **Resulting implementation status:** Partially completed before quota limit; completed during `TASK-009`.
+
+### Original Prompt (Key Scope Preserved)
+
+```text
+TASK: FINALIZE PROJECT ARCHITECTURE AND TRAFFIC CORPUS SCOPE
+
+Part 1 — Final Detection Scope:
+- Exactly four modules: DDoS Detection, Botnet C2 Beaconing Detection, DGA Domain Detection, Port Scanning Detection.
+- Completely out of scope: DNS Tunnelling, Malware Inside Encrypted Sessions, Data Exfiltration.
+
+Part 2 — Approved Detection Approach:
+- DDoS: CIC-IDS2017 Friday PCAP + compatible labelled flow dataset if available; statistical flow-window + ML where features match.
+- Botnet C2 Beaconing: CTU-13 Scenario 42 (CTU Mixed Capture 1 supplementary); inter-arrival intervals, CV, destination consistency.
+- DGA: DGA Domains Dataset CSV (char TF-IDF n-grams + Logistic Regression; entropy supporting); CTU Normal DNS reference; keep CSV training separate from packet-level testing.
+- Port Scanning: CIC-IDS2017 Friday PCAP + compatible labelled flow dataset if available; port/host fan-out, unsuccessful conns, optional Random Forest.
+
+Part 3 & 4 — Final Dataset Scope & Validation:
+- Validate all acquired PCAPs using inventory module.
+- CIC-IDS2017 Friday expected size 8839309056 bytes, expected SHA-256 beff0dcce1eebc9b2454582f4dc8ed0ba0112b2c619a710bf03af93147254cd0.
+- Verify DGA Domains CSV presence.
+- CIC-Bell-DNS-EXF-2021 deferred.
+- Preserve CTU-Normal-20 1970 timestamp anomaly; relative timestamps for replay.
+
+Part 5 — Update AGENTS.md, ARCHITECTURE.md, TECHNICAL_DECISIONS.md, PROJECT_STATE.md, TASK_HISTORY.md, PROMPT_ARCHIVE.md, KNOWN_ISSUES.md, NEXT_AGENT_START_HERE.md; create docs/TRAFFIC_CORPUS.md and data/manifests/corpus_sources.yaml.
+
+Part 6 — Prepare next stage: OFFLINE NETWORK TRAFFIC EXTRACTION (Zeek + CICFlowMeter; no separate TLS detection features).
+
+Strict rules: no code/test/requirements changes, no installs, no downloads, no merging, no commits.
+```
+
+*(Note: Long rubric bullets condensed for archive readability; original full prompt exists in the conversation transcript.)*
+
+---
+
+## Task 9 — Resume Interrupted Traffic Corpus Acquisition Task
+
+- **Task identifier:** `TASK-009`
+- **Timestamp:** `2026-12-20T11:24:34+05:30` (inspection) / `2026-12-20T11:26:27+05:30` (approved edits)
+- **Purpose:** Recover interrupted `TASK-008` without discarding local changes or re-running finished validations, update the 6 stale handoff docs, add the dated addendum to `docs/security/DATASET_ARTIFACT_AUDIT.md`, and fix `"exact four"` → `"exactly four"` in `AGENTS.md`.
+- **Resulting implementation status:** Completed (awaiting user review before committing).
+
+### Approved Recovery Edit Prompt
+
+```text
+Your recovery inspection report is reviewed.
+
+I APPROVE the proposed recovery plan.
+
+Proceed with the following:
+
+1. Update these six handoff documents:
+   - docs/agent_handoff/PROJECT_STATE.md
+   - docs/agent_handoff/TASK_HISTORY.md
+   - docs/agent_handoff/PROMPT_ARCHIVE.md
+   - docs/agent_handoff/AGENT_RESPONSE_ARCHIVE.md
+   - docs/agent_handoff/KNOWN_ISSUES.md
+   - docs/agent_handoff/NEXT_AGENT_START_HERE.md
+
+2. Update docs/security/DATASET_ARTIFACT_AUDIT.md with a dated post-download addendum for CIC-IDS2017 Friday.
+   Preserve the original security audit findings as a historical snapshot. Do not rewrite or remove the original findings.
+   Record filename Friday-WorkingHours.pcapng, size 8,839,309,056 bytes, SHA-256 beff0dcce1eebc9b2454582f4dc8ed0ba0112b2c619a710bf03af93147254cd0, 9,997,874 packets, PCAPNG format, Capinfos successful, TShark successful, is_valid=True.
+
+3. Correct the minor wording typo in AGENTS.md: Change "exact four" to "exactly four". Do not make unrelated changes.
+
+4. Reflect four approved detection modules, three excluded categories, five acquired and validated PCAP files, DGA Domains CSV acquired and verified, CIC-Bell-DNS-EXF-2021 deferred, CTU-Normal-20 timestamp anomaly preserved, CIC-IDS2017 Friday fully verified, Zeek and CICFlowMeter not yet installed.
+
+5. Record next development stage: OFFLINE NETWORK TRAFFIC EXTRACTION (Zeek, CICFlowMeter, connection metadata, DNS events for DGA, flow features for DDoS and port scanning, inspection of actual runtime feature schemas).
+
+6. Optional next full pytest suite remains pending: .venv/bin/python -m pytest -v
+
+Strict rules: preserve uncommitted changes; do not modify src/, tests/, requirements.txt, or datasets; do not download, merge PCAPs, install dependencies, commit, or push.
 ```

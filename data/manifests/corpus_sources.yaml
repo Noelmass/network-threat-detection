@@ -1,0 +1,159 @@
+schema_version: 1
+last_verified: "2026-12-20"
+validation_tool: "src.pcap.inventory.validate_pcap"
+
+detection_scope:
+  in_scope:
+    - ddos_detection
+    - botnet_c2_beaconing_detection
+    - dga_domain_detection
+    - port_scanning_detection
+  out_of_scope:
+    - dns_tunnelling
+    - malware_inside_encrypted_sessions
+    - data_exfiltration
+
+sources:
+  - id: cic_ids2017_friday
+    name: "CIC-IDS2017 Friday"
+    status: ACQUIRED_AND_VERIFIED
+    artifact_type: pcapng
+    file_path: "data/raw/cic_ids2017/Friday-WorkingHours.pcapng"
+    file_format: pcapng
+    file_size_bytes: 8839309056
+    expected_file_size_bytes: 8839309056
+    size_match: true
+    packet_count: 9997874
+    capture_start_time: "2017-07-07T11:59:39.599128+00:00"
+    capture_end_time: "2017-07-07T20:02:41.169108+00:00"
+    capture_duration_seconds: 28981.56998
+    sha256: "beff0dcce1eebc9b2454582f4dc8ed0ba0112b2c619a710bf03af93147254cd0"
+    expected_sha256: "beff0dcce1eebc9b2454582f4dc8ed0ba0112b2c619a710bf03af93147254cd0"
+    sha256_match: true
+    timestamp_status: NORMAL
+    contains_embedded_labels: false
+    intended_modules:
+      - ddos_detection
+      - port_scanning_detection
+    notes:
+      - "Previously named Friday-WorkingHours.pcap during partial download audit; now complete and named Friday-WorkingHours.pcapng matching its actual format."
+      - "Raw capture contains no ground-truth labels; compatible labelled flow dataset is not yet acquired."
+
+  - id: ctu13_scenario42
+    name: "CTU-13 Scenario 42 (Neris)"
+    status: ACQUIRED_AND_VERIFIED
+    artifact_type: pcap
+    file_path: "data/raw/ctu_botnet42/botnet-capture-20110810-neris.pcap"
+    source_readme: "data/raw/ctu_botnet42/SOURCE_README.md"
+    file_format: pcap
+    file_size_bytes: 58266506
+    packet_count: 323154
+    capture_start_time: "2011-08-10T09:01:40.475792+00:00"
+    capture_end_time: "2011-08-10T13:49:29.289628+00:00"
+    capture_duration_seconds: 17268.813836
+    sha256: "b89cd5931f62d87ceff266568c97c6e36e56dd0330813cacadbc14a6c5576a36"
+    timestamp_status: NORMAL
+    intended_modules:
+      - botnet_c2_beaconing_detection
+    role: primary
+    notes:
+      - "Botnet-only capture from infected VM; verify whether periodic beaconing behaviour exists before claiming detector validation."
+
+  - id: ctu_mixed_capture1
+    name: "CTU Mixed Capture 1 (Normal + Adware)"
+    status: ACQUIRED_AND_VERIFIED
+    artifact_type: pcap
+    file_path: "data/raw/ctu_mixed_adware/2015-07-28_mixed.pcap"
+    source_readme: "data/raw/ctu_mixed_adware/SOURCE_README.md"
+    file_format: pcap
+    file_size_bytes: 893718425
+    packet_count: 1437980
+    capture_start_time: "2015-07-25T15:51:36.806330+00:00"
+    capture_end_time: "2015-07-28T06:18:45.535840+00:00"
+    capture_duration_seconds: 224828.72951
+    sha256: "30b8bf1c330825222b118205f73ecc8041ed305bfc82aed52781d998591665dd"
+    timestamp_status: NORMAL
+    intended_modules:
+      - botnet_c2_beaconing_detection
+    role: supplementary
+    notes:
+      - "Source README notes UPnP traffic with strongly periodic behaviour was retained (useful false-positive test case)."
+
+  - id: ctu_normal_dns
+    name: "CTU Normal DNS"
+    status: ACQUIRED_AND_VERIFIED
+    artifact_type: pcap
+    file_path: "data/raw/ctu_normal_dns/2015-03-24_capture1-only-dns.pcap"
+    source_readme: "data/raw/ctu_normal_dns/SOURCE_README.md"
+    file_format: pcap
+    file_size_bytes: 772961
+    packet_count: 5966
+    capture_start_time: "2015-03-24T17:23:32.619989+00:00"
+    capture_end_time: "2015-03-24T19:18:13.528959+00:00"
+    capture_duration_seconds: 6880.90897
+    sha256: "7fbefbe1a18867bc683f59890cbc0124e5f6166e5aa13035fcf1ccf2f06f7ae4"
+    timestamp_status: NORMAL
+    intended_modules:
+      - dga_domain_detection
+    role: benign_dns_reference
+
+  - id: ctu_normal_20_https
+    name: "CTU-Normal-20 (Windows Normal HTTPS)"
+    status: ACQUIRED_AND_VERIFIED
+    artifact_type: pcap
+    file_path: "data/raw/ctu_normal_https/2017-04-30_win-normal.pcap"
+    source_readme: "data/raw/ctu_normal_https/SOURCE_README.md"
+    file_format: pcap
+    file_size_bytes: 282415864
+    packet_count: 402724
+    capture_start_time: "1970-01-01T00:00:00.000070+00:00"
+    capture_end_time: "1970-01-01T03:10:42.011831+00:00"
+    capture_duration_seconds: 11442.011761
+    sha256: "c78a00728f115ab8fc495fd395894c43fd90cb61054eb9ef4f2d024658d5ffc5"
+    timestamp_status: ANOMALOUS_EPOCH_TIMESTAMPS
+    documented_capture_date: "2017-04-30T15:06:11+02:00"
+    replay_timestamp_mode: relative
+    offset_applied: false
+    intended_modules:
+      - benign_reference
+    notes:
+      - "Dataset documentation identifies capture start as 2017/04/30 15:06:11 CEST, whereas embedded timestamps start near 1970-01-01."
+      - "Preserve original file unchanged; do not apply timestamp offsets yet; use relative timestamps during future replay."
+
+  - id: dga_domains_sample_csv
+    name: "DGA Domains Dataset Sample CSV"
+    status: ACQUIRED_AND_VERIFIED
+    artifact_type: csv
+    file_path: "data/raw/dga_reference/dga_domains_sample.csv"
+    file_size_bytes: 294998
+    row_count: 10000
+    has_header: false
+    columns_format: "label,family_or_source,domain"
+    label_counts:
+      legit: 5019
+      dga: 4981
+    distinct_label_source_pairs: 26
+    sha256: "8e6ed2cce7cf9230c92401748847c3955b53cca355fa568263aadd615e1e1ef1"
+    intended_modules:
+      - dga_domain_detection
+    role: primary_training_csv
+    notes:
+      - "Not a PCAP. Keep CSV model training separate from packet-level testing."
+      - "Treat domain strings strictly as inert text; never resolve over DNS."
+
+pending_datasets:
+  - id: cic_ids2017_friday_labelled_flows
+    name: "CIC-IDS2017 Friday Compatible Labelled Flow Dataset"
+    status: NOT_YET_ACQUIRED
+    intended_modules:
+      - ddos_detection
+      - port_scanning_detection
+    notes:
+      - "Do not acquire without explicit user approval."
+
+deferred_datasets:
+  - id: cic_bell_dns_exf_2021
+    name: "CIC-Bell-DNS-EXF-2021"
+    status: DEFERRED
+    notes:
+      - "Out of scope (DNS tunnelling/exfiltration excluded). Do not download or use."

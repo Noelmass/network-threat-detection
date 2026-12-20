@@ -164,3 +164,46 @@ Exact passing tests reported:
 - Verified clean working tree at `907d83f` (`Implement offline PCAP builder`) and `8839bac` (`Add persistent AI agent handoff documentation`).
 - Updated `PROJECT_STATE.md`, `TASK_HISTORY.md`, `PROMPT_ARCHIVE.md`, `AGENT_RESPONSE_ARCHIVE.md`, `KNOWN_ISSUES.md`, and `NEXT_AGENT_START_HERE.md` to record `TASK-003` as `IMPLEMENTED`.
 - No application code, tests, or `AGENTS.md` were modified; nothing was committed.
+
+---
+
+## Response 7 — CTU-Normal-20 Timestamp Anomaly Record (`TASK-006`, `2026-12-20`)
+
+- Reported `docs/TRAFFIC_CORPUS.md` and `data/manifests/corpus_sources.yaml` did not exist yet (not invented).
+- Verified presence and byte size (`282415864`) of `data/raw/ctu_normal_https/2017-04-30_win-normal.pcap` and `SOURCE_README.md` (`2017/04/30 15:06:11 CEST`).
+- Recorded `ANOMALOUS_EPOCH_TIMESTAMPS` and exact reported inventory metadata in `docs/agent_handoff/KNOWN_ISSUES.md` (with relative-timestamp guidance for future replay and no offset applied).
+
+---
+
+## Response 8 — Static Dataset Artifact Security Audit (`TASK-007`, `2026-12-20`)
+
+- Created `docs/security/DATASET_ARTIFACT_AUDIT.md` inspecting all 10 files under `data/raw/` (all `-rw-rw-r--`, `0` executables, `0` archives).
+- Reported `clamscan`, `freshclam`, and `sigtool` unavailable on `PATH` (ClamAV DB status unknown; `file`, `7z`, `unzip`, `tar`, `unrar`, `rar` available under `/usr/bin/`).
+- Classified 9 static files as `NON_EXECUTABLE_DATA` and `data/raw/cic_ids2017/Friday-WorkingHours.pcap` as `UNVERIFIED` at `~10:26` (growing from `4,278,291,008` to `4,327,131,358` bytes; `.pcap` extension vs `pcapng` format; snapshot hash invalidated).
+
+---
+
+## Response 9 — Corpus Validation Results (`TASK-008`, `2026-12-20`, interrupted before final report)
+
+Exact `src.pcap.inventory.validate_pcap` results executed against all 5 real captures (all `is_valid: true`, `errors: []`, `capinfos_ok: true`, `tshark_ok: true`):
+
+- `data/raw/cic_ids2017/Friday-WorkingHours.pcapng` (`task-181` & `task-186`):
+  - `size_before == size_after == 8839309056` (`changed: False`, `expected_size_match: True`)
+  - `file_format: "pcapng"`, `packet_count: 9997874`
+  - `capture_start_time: "2017-07-07T11:59:39.599128+00:00"`, `capture_end_time: "2017-07-07T20:02:41.169108+00:00"`, `capture_duration_seconds: 28981.56998`
+  - `sha256: "beff0dcce1eebc9b2454582f4dc8ed0ba0112b2c619a710bf03af93147254cd0"` (`expected_sha256_match: True`)
+- `data/raw/ctu_botnet42/botnet-capture-20110810-neris.pcap`: `pcap`, `58266506` bytes, `323154` pkts, `2011-08-10T09:01:40.475792+00:00` → `2011-08-10T13:49:29.289628+00:00`, `17268.813836`s, SHA-256 `b89cd5931f62d87ceff266568c97c6e36e56dd0330813cacadbc14a6c5576a36`.
+- `data/raw/ctu_mixed_adware/2015-07-28_mixed.pcap`: `pcap`, `893718425` bytes, `1437980` pkts, `2015-07-25T15:51:36.806330+00:00` → `2015-07-28T06:18:45.535840+00:00`, `224828.72951`s, SHA-256 `30b8bf1c330825222b118205f73ecc8041ed305bfc82aed52781d998591665dd`.
+- `data/raw/ctu_normal_dns/2015-03-24_capture1-only-dns.pcap`: `pcap`, `772961` bytes, `5966` pkts, `2015-03-24T17:23:32.619989+00:00` → `2015-03-24T19:18:13.528959+00:00`, `6880.90897`s, SHA-256 `7fbefbe1a18867bc683f59890cbc0124e5f6166e5aa13035fcf1ccf2f06f7ae4`.
+- `data/raw/ctu_normal_https/2017-04-30_win-normal.pcap`: `pcap`, `282415864` bytes, `402724` pkts, `1970-01-01T00:00:00.000070+00:00` → `1970-01-01T03:10:42.011831+00:00`, `11442.011761`s, SHA-256 `c78a00728f115ab8fc495fd395894c43fd90cb61054eb9ef4f2d024658d5ffc5` (`ANOMALOUS_EPOCH_TIMESTAMPS`).
+- `data/raw/dga_reference/dga_domains_sample.csv`: `294998` bytes, `10000` lines (no header), `legit: 5019`, `dga: 4981`, `26` distinct `label:source` pairs, SHA-256 `8e6ed2cce7cf9230c92401748847c3955b53cca355fa568263aadd615e1e1ef1`.
+
+Created `docs/TRAFFIC_CORPUS.md` and `data/manifests/corpus_sources.yaml`; updated `AGENTS.md`, `ARCHITECTURE.md`, and `TECHNICAL_DECISIONS.md` before quota expired.
+
+---
+
+## Response 10 — Recovery Inspection & Documentation Completion (`TASK-009`, `2026-12-20`)
+
+- Confirmed HEAD at `62305da`, no running validation processes, all 7 local uncommitted files intact, and `task-181`/`task-186` completed successfully for `Friday-WorkingHours.pcapng`.
+- Applied approved recovery updates to `AGENTS.md` (typo fix only), `docs/security/DATASET_ARTIFACT_AUDIT.md` (dated post-download addendum preserving original snapshot), and the six handoff docs (`PROJECT_STATE.md`, `TASK_HISTORY.md`, `PROMPT_ARCHIVE.md`, `AGENT_RESPONSE_ARCHIVE.md`, `KNOWN_ISSUES.md`, `NEXT_AGENT_START_HERE.md`).
+- No source code, tests, `requirements.txt`, or datasets were modified; nothing was committed or pushed.

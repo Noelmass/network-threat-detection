@@ -95,7 +95,7 @@ Chronological log of all known development tasks. Pre-conversation setup tasks a
   - Read `src/pcap/__init__.py` and `src/pcap/inventory.py`
 - **Test results:** None (implementation not started).
 - **Problems encountered:** None. Confirmed `inventory.py` requires no changes.
-- **Final status:** **Awaiting user approval** on the proposed interfaces (no code written yet).
+- **Final status:** Approved (with 4 adjustments) and **IMPLEMENTED** — see `TASK-003 (Implementation)` below (`907d83f`).
 
 ---
 
@@ -177,5 +177,82 @@ Chronological log of all known development tasks. Pre-conversation setup tasks a
 - **Dependencies added:** None.
 - **Commands executed:** Read-only `git status -s` and `git log -n 3 --oneline`.
 - **Test results:** None executed (documentation-only update; complete test suite remains un-rerun).
+- **Problems encountered:** None.
+- **Final status:** Completed and committed (`1c5a53e`; follow-up `ARCHITECTURE.md` update committed in `62305da`).
+
+---
+
+## Task 6 — Record CTU-Normal-20 Timestamp Anomaly
+
+- **Date:** `2026-12-20` (prompt received `2026-12-20T10:25:07+05:30`)
+- **Objective:** Locate `docs/TRAFFIC_CORPUS.md` and `data/manifests/corpus_sources.yaml` and record the `ANOMALOUS_EPOCH_TIMESTAMPS` (`1970-01-01`) anomaly for `data/raw/ctu_normal_https/2017-04-30_win-normal.pcap`.
+- **Prompt given to Antigravity:** See [`PROMPT_ARCHIVE.md`](PROMPT_ARCHIVE.md#task-6--record-ctu-normal-20-timestamp-anomaly).
+- **Implementation performed:**
+  - Reported that `docs/TRAFFIC_CORPUS.md` and `data/manifests/corpus_sources.yaml` did not exist yet (neither was invented).
+  - Recorded the exact inventory metadata, `ANOMALOUS_EPOCH_TIMESTAMPS` status, preservation rule, and relative-timestamp replay guidance in `docs/agent_handoff/KNOWN_ISSUES.md`.
+- **Files created or modified:** Modified `docs/agent_handoff/KNOWN_ISSUES.md` only.
+- **Dependencies added:** None.
+- **Commands executed:** Read-only `find`, `git status -sb`, `ls -la data/manifests data/raw/ctu_normal_https`.
+- **Test results:** None executed (documentation-only task).
+- **Problems encountered:** Corpus docs did not exist yet at the time of Task 6 (subsequently created in Task 8).
+- **Final status:** Completed (uncommitted).
+
+---
+
+## Task 7 — Static Security Audit of Downloaded Dataset Files
+
+- **Date:** `2026-12-20` (prompt received `2026-12-20T10:26:17+05:30`)
+- **Objective:** Perform a strictly passive, static read-only inspection of all files under `data/` to identify executables, archives, format mismatches, hashes, and antivirus tool status.
+- **Prompt given to Antigravity:** See [`PROMPT_ARCHIVE.md`](PROMPT_ARCHIVE.md#task-7--static-security-audit-of-downloaded-dataset-files).
+- **Implementation performed:**
+  - Inspected all 10 files under `data/raw/` using `file`, magic bytes, permissions, and streaming SHA-256.
+  - Confirmed `0` executables and `0` archives; `clamscan`, `freshclam`, and `sigtool` were unavailable.
+  - Flagged `data/raw/cic_ids2017/Friday-WorkingHours.pcap` as `UNVERIFIED` at `~10:26` (actively growing during read; `.pcap` extension vs `pcapng` format).
+  - Created `docs/security/DATASET_ARTIFACT_AUDIT.md`.
+- **Files created or modified:** Created `docs/security/DATASET_ARTIFACT_AUDIT.md`.
+- **Dependencies added:** None.
+- **Commands executed:** Read-only `find data -ls`, `find . -maxdepth 2 ...`, `which file 7z unzip tar unrar rar clamscan freshclam sigtool`, `file`, and Python SHA-256/magic-byte inspection.
+- **Test results:** None executed (static inspection only).
+- **Problems encountered:** ClamAV unavailable (`clamscan`, `freshclam`, `sigtool` not on `PATH`); `Friday-WorkingHours.pcap` was still actively writing during the snapshot.
+- **Final status:** Completed (uncommitted; post-download Friday addendum appended in Task 9).
+
+---
+
+## Task 8 — Finalize Architecture, Detection Scope & Traffic Corpus (Interrupted)
+
+- **Date:** `2026-12-20` (prompt received `2026-12-20T10:52:22+05:30`; interrupted by quota limit before updating handoff docs)
+- **Objective:** Lock in the final 4-module detection scope and 3 excluded categories, validate all acquired PCAPs/PCAPNGs and `dga_domains_sample.csv`, update `AGENTS.md`, `ARCHITECTURE.md`, `TECHNICAL_DECISIONS.md`, and handoff docs, and create `docs/TRAFFIC_CORPUS.md` and `data/manifests/corpus_sources.yaml`.
+- **Prompt given to Antigravity:** See [`PROMPT_ARCHIVE.md`](PROMPT_ARCHIVE.md#task-8--finalize-project-architecture-and-traffic-corpus-scope).
+- **Implementation performed before quota interruption:**
+  - Verified `data/raw/cic_ids2017/Friday-WorkingHours.pcapng` size (`8,839,309,056` bytes, stable), SHA-256 (`beff0dcce1eebc9b2454582f4dc8ed0ba0112b2c619a710bf03af93147254cd0`, exact match), and full `inventory.validate_pcap` (`9,997,874` packets, `pcapng`, `capinfos_ok=True`, `tshark_ok=True`, `is_valid=True`).
+  - Validated all 4 CTU PCAPs with `inventory.validate_pcap` (all `is_valid=True`).
+  - Inspected `data/raw/dga_reference/dga_domains_sample.csv` (`294,998` bytes, `10,000` lines, `5,019 legit`, `4,981 dga`, `26` label-source pairs).
+  - Updated `AGENTS.md`, `docs/agent_handoff/ARCHITECTURE.md`, and `docs/agent_handoff/TECHNICAL_DECISIONS.md`.
+  - Created `docs/TRAFFIC_CORPUS.md` and `data/manifests/corpus_sources.yaml`.
+- **Files created or modified:** `AGENTS.md`, `docs/agent_handoff/ARCHITECTURE.md`, `docs/agent_handoff/TECHNICAL_DECISIONS.md`, `docs/TRAFFIC_CORPUS.md`, `data/manifests/corpus_sources.yaml`.
+- **Dependencies added:** None.
+- **Commands executed:** `ls -la`, `git status -s`, Python DGA CSV inspection, Python size/SHA-256 check (`task-181`), Python `validate_pcap` on 4 CTU PCAPs, Python `validate_pcap` on `Friday-WorkingHours.pcapng` (`task-186`).
+- **Test results:** Automated pytest suite not run (documentation & validation task). All 5 real captures returned `is_valid=True`.
+- **Problems encountered:** Initial `Friday-WorkingHours.pcap` path failed (`FileNotFoundError`) because the file had been renamed to `Friday-WorkingHours.pcapng`; quota expired before the remaining handoff docs and final report were completed.
+- **Final status:** Partially completed locally — recovered and completed in Task 9 below.
+
+---
+
+## Task 9 — Recovery & Completion of Interrupted Corpus Finalization Task
+
+- **Date:** `2026-12-20` (recovery prompt received `2026-12-20T11:24:34+05:30`; approval received `2026-12-20T11:26:27+05:30`)
+- **Objective:** Recover the interrupted Task 8 cleanly without discarding uncommitted changes or re-running completed long validations; update the 6 remaining handoff docs, add the dated post-download addendum to `DATASET_ARTIFACT_AUDIT.md`, and fix `"exact four"` → `"exactly four"` in `AGENTS.md`.
+- **Prompt given to Antigravity:** See [`PROMPT_ARCHIVE.md`](PROMPT_ARCHIVE.md#task-9--resume-interrupted-traffic-corpus-acquisition-task).
+- **Implementation performed:**
+  - Read-only recovery inspection confirmed clean process table, exact HEAD `62305da`, all 7 accepted uncommitted files intact, and completed `task-181`/`task-186` verification for `Friday-WorkingHours.pcapng`.
+  - Updated `AGENTS.md` (typo fix only: `"exact four"` → `"exactly four"`).
+  - Appended dated post-download addendum to `docs/security/DATASET_ARTIFACT_AUDIT.md` preserving original `~10:26` findings.
+  - Updated `PROJECT_STATE.md`, `TASK_HISTORY.md`, `PROMPT_ARCHIVE.md`, `AGENT_RESPONSE_ARCHIVE.md`, `KNOWN_ISSUES.md`, and `NEXT_AGENT_START_HERE.md`.
+- **Files created or modified:**
+  - Modified: `AGENTS.md`, `docs/security/DATASET_ARTIFACT_AUDIT.md`, `docs/agent_handoff/PROJECT_STATE.md`, `docs/agent_handoff/TASK_HISTORY.md`, `docs/agent_handoff/PROMPT_ARCHIVE.md`, `docs/agent_handoff/AGENT_RESPONSE_ARCHIVE.md`, `docs/agent_handoff/KNOWN_ISSUES.md`, `docs/agent_handoff/NEXT_AGENT_START_HERE.md`.
+  - Preserved untouched: `src/`, `tests/`, `requirements.txt`, `data/raw/*`, `docs/TRAFFIC_CORPUS.md`, `data/manifests/corpus_sources.yaml`, `docs/agent_handoff/ARCHITECTURE.md`, `docs/agent_handoff/TECHNICAL_DECISIONS.md`.
+- **Dependencies added:** None.
+- **Commands executed:** Read-only `git status`, `git log`, `git diff`, `find data -ls`, `find docs`, `ps aux`, `.venv/bin/python --version`, `which ...`, and final `git diff --check` / `git status -uall -s`.
+- **Test results:** None executed (documentation-only recovery; optional full pytest suite `.venv/bin/python -m pytest -v` remains pending).
 - **Problems encountered:** None.
 - **Final status:** Completed — awaiting user review before committing.

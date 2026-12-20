@@ -16,7 +16,7 @@ All packet creation, manipulation, and analysis must remain **100% offline**:
 ## High-Level Data Flow
 
 ```text
-Traffic Corpus / Controlled Source PCAPs (data/raw/, Git-ignored)  ◄── PENDING
+Traffic Corpus / Controlled Source PCAPs (data/raw/, Git-ignored)  ◄── ACQUIRED & VERIFIED (see docs/TRAFFIC_CORPUS.md)
         │
         ▼
 [PCAP Inventory & Validation]  ◄── IMPLEMENTED (src/pcap/inventory.py)
@@ -25,9 +25,9 @@ Traffic Corpus / Controlled Source PCAPs (data/raw/, Git-ignored)  ◄── PEN
 [Offline PCAP Builder + JSON Manifest]  ◄── IMPLEMENTED (src/pcap/builder.py)
         │  (Editcap timestamp offsets + Mergecap -> PCAPNG + separate manifest)
         ▼
-[Offline Traffic Extraction]  ◄── PLANNED
-   ├── Zeek (protocol & conn logs)
-   └── CICFlowMeter (bidirectional flow CSVs)
+[Offline Traffic Extraction]  ◄── PLANNED (NEXT TECHNICAL STAGE)
+   ├── Zeek (conn metadata + DNS events for DGA only; no separate TLS features)
+   └── CICFlowMeter (bidirectional flow CSVs for DDoS & Port Scanning)
         │
         ▼
 [Event Normalisation]  ◄── PLANNED
@@ -36,13 +36,17 @@ Traffic Corpus / Controlled Source PCAPs (data/raw/, Git-ignored)  ◄── PEN
 [Feature Engineering (Pandas / NumPy)]  ◄── PLANNED (no ground-truth labels as features!)
         │
         ▼
-[ML Detection Modules (Scikit-learn / Joblib)]  ◄── PLANNED
+[Detection Modules — EXACTLY FOUR IN SCOPE]  ◄── PLANNED
+   ├── 1. DDoS Detection (statistical flow-window + ML if matched labelled features)
+   ├── 2. Botnet C2 Beaconing Detection (inter-arrival, CV, destination consistency)
+   ├── 3. DGA Domain Detection (char TF-IDF n-grams + Logistic Regression; entropy support)
+   └── 4. Port Scanning Detection (port/host fan-out, failed conns, optional RF)
         │
         ▼
 [Alert Engine]  ◄── PLANNED
         │
         ▼
-[Offline Event Replay]  ◄── PLANNED (structured events, NOT raw packets)
+[Offline Event Replay]  ◄── PLANNED (structured events, NOT raw packets; relative ts for CTU-Normal-20)
         │
         ▼
 [SQLite Alert Store]  ◄── PLANNED (stdlib sqlite3)
@@ -51,22 +55,37 @@ Traffic Corpus / Controlled Source PCAPs (data/raw/, Git-ignored)  ◄── PEN
 [Streamlit + Plotly Dashboard]  ◄── PLANNED
 ```
 
+## Final Detection Scope
+
+### In Scope (Exactly Four Detection Modules)
+1. **DDoS Detection** — Primary: CIC-IDS2017 Friday PCAPNG + compatible labelled flow dataset (if acquired). Statistical flow-window analysis + ML only when labelled training features match runtime features.
+2. **Botnet C2 Beaconing Detection** — Primary: CTU-13 Scenario 42; supplementary: CTU Mixed Capture 1 (and clearly labelled synthetic event fixtures for unit logic). Inter-arrival intervals, coefficient of variation, destination consistency. Must verify periodic behaviour in real captures before claiming validation.
+3. **DGA Domain Detection** — Primary: DGA Domains Sample CSV (character-level TF-IDF n-grams + Logistic Regression; entropy as supporting evidence). Benign DNS reference: CTU Normal DNS. Keep CSV training separate from packet-level testing.
+4. **Port Scanning Detection** — Primary: CIC-IDS2017 Friday PCAPNG + compatible labelled flow dataset (if acquired). Destination-port/host fan-out, unsuccessful connections, flow statistics; statistical detection + optional Random Forest if runtime features match.
+
+### Out of Scope / Excluded (Do NOT Implement)
+- **DNS Tunnelling** — EXCLUDED (no placeholders, models, detectors, or dashboard entries).
+- **Malware Inside Encrypted Sessions** — EXCLUDED (no TLS/encrypted-session detection features).
+- **Data Exfiltration** — EXCLUDED.
+- **CIC-Bell-DNS-EXF-2021** — DEFERRED (do not download or use).
+
 ## Component Status Matrix
 
 | Component | Status | Primary Tools / Libraries | Notes |
 | --- | --- | --- | --- |
-| Traffic corpus (controlled source PCAPs: synthetic/labelled public datasets) | **Pending** | Scapy (`wrpcap`/`wrpcapng`), labelled public datasets | Only synthetic test fixtures inside `tests/` exist today; no real traffic corpus or `data/` directories exist yet. |
+| Traffic corpus (controlled source datasets) | **Acquired & Verified** | PCAP/PCAPNG + DGA CSV | 5 captures validated via `inventory.validate_pcap` + 10,000-row DGA CSV verified; see `docs/TRAFFIC_CORPUS.md` & `data/manifests/corpus_sources.yaml`. Labelled CIC-IDS2017 flow CSV not yet acquired. |
 | PCAP inventory & validation | **Implemented** | Python, `capinfos`, `tshark`, `hashlib` | Implemented in `src/pcap/inventory.py` (commit `f569a7c`); `tests/test_pcap_inventory.py` reported 16 passed in `TASK-002`. |
 | Offline PCAP builder & JSON manifest | **Implemented** | Python, `editcap`, `mergecap`, `inventory.validate_pcap` | Implemented in `src/pcap/builder.py` (commit `907d83f`); `tests/test_pcap_builder.py` reported 14 passed in final `TASK-003` run. Complete test suite not yet rerun together. |
-| Offline traffic extraction — **Zeek** | **Planned** | Zeek CLI (offline `-r` mode) | Zeek is not yet installed/found on `PATH`. |
-| Offline traffic extraction — **CICFlowMeter** | **Planned** | CICFlowMeter CLI / Python or Java tool | CICFlowMeter is not yet installed/found on `PATH`; implementation variant not yet chosen. |
-| Event normalisation | **Planned** | Python, Pandas | Will align Zeek logs and CICFlowMeter flows into a consistent event schema while keeping manifests/labels separate. |
+| Offline traffic extraction — **Zeek** | **Planned (Next Stage)** | Zeek CLI (offline `-r` mode) | Not installed yet. Focus on conn metadata + DNS events for DGA (do not build separate TLS features). |
+| Offline traffic extraction — **CICFlowMeter** | **Planned (Next Stage)** | CICFlowMeter CLI / tool | Not installed yet; variant TBD. Flow features for DDoS & Port Scanning. |
+| Event normalisation | **Planned** | Python, Pandas | Align Zeek conn/DNS events and CICFlowMeter flows while keeping manifests/labels separate. |
 | Feature engineering | **Planned** | Pandas, NumPy | Ground-truth labels from scenario manifests must **never** enter model feature matrices. |
-| ML detection modules | **Planned** | Scikit-learn, Joblib | Classical ML models; trained `.joblib` binaries stay out of Git (`models/*.joblib` is in `.gitignore`). |
+| Detection modules (DDoS, Beaconing, DGA, Port Scanning) | **Planned** | Python, Scikit-learn, Joblib | Only the 4 approved modules; ML models committed only when training features match inference features. |
 | Alert engine | **Planned** | Python | Converts detection scores/flags into structured alert records. |
-| Event replay | **Planned** | Python | Replays normalized/extracted **events** offline to simulate temporal detection flow without packet retransmission (`tcpreplay` is prohibited). |
+| Event replay | **Planned** | Python | Replays extracted **events** offline (no `tcpreplay`); uses **relative timestamps** for CTU-Normal-20. |
 | Persistent alert storage | **Planned** | SQLite (`sqlite3`, Python stdlib) | No external DB server required. |
-| Dashboard | **Planned** | Streamlit, Plotly | Interactive visualization of detections and alerts. |
+| Dashboard | **Planned** | Streamlit, Plotly | Shows only the 4 approved detection modules. |
+| DNS Tunnelling / Encrypted-session malware / Data Exfiltration | **Excluded** | — | Explicitly out of scope; do not implement placeholders. |
 
 ## Dataset and Ground-Truth Separation
 
