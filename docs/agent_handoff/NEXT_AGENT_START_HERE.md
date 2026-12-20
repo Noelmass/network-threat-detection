@@ -13,10 +13,10 @@ Do **not** skip any step or start writing code before completing steps 1–8.
 2. **Read all files in `docs/agent_handoff/`** in the order given in [`README.md`](README.md).
 3. **Inspect the actual repository before implementing anything.**
    - List files (`find . -maxdepth 4 -not -path './.git/*' -not -path './.venv/*' | sort`).
-   - Read `src/pcap/__init__.py`, `src/pcap/inventory.py`, and `tests/test_pcap_inventory.py` if working on PCAP modules.
+   - Read `src/pcap/__init__.py`, `src/pcap/inventory.py`, `src/pcap/builder.py`, `tests/test_pcap_inventory.py`, and `tests/test_pcap_builder.py` if working on PCAP modules.
 4. **Verify the current Git status and recent history.**
    - Run `git status -sb` and `git log -n 5 --oneline`.
-   - Confirm whether `docs/agent_handoff/` has been committed and whether any new commits were added since `f569a7c`.
+   - Confirm whether the `TASK-005` handoff doc updates have been committed and whether any new commits were added since `907d83f`.
 5. **Verify the actual Python environment.**
    - Run `.venv/bin/python --version` (expected `Python 3.13.5`).
    - Run `.venv/bin/python -m pip list` and `.venv/bin/python -m pip check` if dependencies matter.
@@ -25,16 +25,20 @@ Do **not** skip any step or start writing code before completing steps 1–8.
    - Do not blindly trust docs if commits, files, or tool installations changed after `2026-12-20`.
    - Flag any discrepancy to the user before editing files.
 7. **Identify the last completed implementation task.**
-   - As of `2026-12-20`: **PCAP Inventory and Validation** (`TASK-002`, commit `f569a7c`) — `src/pcap/__init__.py`, `src/pcap/inventory.py`, `tests/test_pcap_inventory.py`.
+   - As of `2026-12-20`: **TASK-003 — Offline PCAP Builder** (`IMPLEMENTED`, commit `907d83f`) — `src/pcap/builder.py` and `tests/test_pcap_builder.py`.
+   - Previous completed code task: **TASK-002 — PCAP Inventory and Validation** (commit `f569a7c`) — `src/pcap/__init__.py`, `src/pcap/inventory.py`, `tests/test_pcap_inventory.py`.
 8. **Identify the next pending task.**
-   - As of `2026-12-20`: **Offline PCAP Builder** (`TASK-003`) — create **only** `src/pcap/builder.py` and `tests/test_pcap_builder.py` reusing `src/pcap/inventory.py`.
-   - Status: Interfaces were already proposed in [`AGENT_RESPONSE_ARCHIVE.md`](AGENT_RESPONSE_ARCHIVE.md#response-3--offline-pcap-builder-interface-proposal-task-003-2026-12-20) (exact user requirements in [`PROMPT_ARCHIVE.md`](PROMPT_ARCHIVE.md#task-3--offline-pcap-builder-interface-proposal)). **Check with the user whether those proposed interfaces are approved before writing code.**
+   - First verify the **complete test suite** (not yet rerun together after `TASK-003`).
+   - Then ask the user which next stage/task to approve (for example: installing/configuring Zeek and CICFlowMeter, creating `data/` directories and validating against real sample captures, optionally updating `src/pcap/__init__.py`, or implementing offline traffic extraction).
+   - Note: `ARCHITECTURE.md` and `TECHNICAL_DECISIONS.md` were not updated in `TASK-005`, so rely on `PROJECT_STATE.md` / actual repository code for `TASK-003` status.
 9. **Never assume an earlier agent's implementation is correct without testing it.**
-   - Before building on top of `src/pcap/inventory.py`, re-run:
+   - Before building on top of `src/pcap/`, run the **complete test suite**:
      ```bash
-     .venv/bin/python -m pytest -v tests/test_pcap_inventory.py
+     .venv/bin/python -m pytest -v
      ```
-   - Confirm actual output yourself (previously reported as `16 passed in 3.25s` on `2026-12-20`).
+   - Previously reported individual runs (not yet rerun together):
+     - `tests/test_pcap_inventory.py` (`TASK-002`): `16 passed in 3.25s`
+     - `tests/test_pcap_builder.py` (`TASK-003`): initial `11 passed, 3 failed` (test assertion fixes only), final `14 passed, 0 failed in 7.56s`
 10. **Never redesign the architecture without explicit approval.**
     - Do not rename `src/pcap/` (specifically do not use `pcap_manager`).
     - Do not modify `src/pcap/inventory.py` unless a genuine compatibility issue is found — explain and get approval first.
@@ -49,13 +53,13 @@ Do **not** skip any step or start writing code before completing steps 1–8.
 
 | Item | Value |
 | --- | --- |
-| Branch / HEAD before handoff commit | `main...origin/main` at `f569a7c` |
+| Branch / HEAD before doc update | `main...origin/main` at `907d83f` |
 | Python | `.venv/bin/python` (`Python 3.13.5`) |
 | Installed Wireshark CLI tools | `tshark`, `mergecap`, `editcap`, `capinfos` (`4.4.19`) |
 | Missing CLI tools | `zeek`, `cicflowmeter` |
-| Last completed code task | `TASK-002` — PCAP inventory & validation (`src/pcap/inventory.py`, 16 tests previously passed) |
-| Next pending code task | `TASK-003` — Offline PCAP builder (`src/pcap/builder.py`, `tests/test_pcap_builder.py`) — awaiting interface approval |
-| Dependencies needed for `TASK-003` | None |
+| Last completed code task | `TASK-003` — Offline PCAP builder (`src/pcap/builder.py`, **IMPLEMENTED**; final builder run: `14 passed, 0 failed`) |
+| Complete test suite status | **Not yet rerun** after `TASK-003` |
+| Next action | Run `.venv/bin/python -m pytest -v` and confirm the next approved task with the user |
 
 ---
 

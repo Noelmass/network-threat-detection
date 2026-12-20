@@ -107,3 +107,60 @@ Exact reported tests (**16 passed, 0 failed**):
 - `git status -sb` returned clean `## main...origin/main`.
 - `git log -n 5 --stat` confirmed `AGENTS.md` committed in `88d1819` and Task 2 committed in `f569a7c`.
 - Created the 10 Markdown files under `docs/agent_handoff/`. No application code, tests, or dependencies were modified or executed.
+
+---
+
+## Response 5 — Offline PCAP Builder Implementation Summary (`TASK-003`, `2026-12-20`)
+
+**Status:** **IMPLEMENTED** and committed (`907d83f`).
+
+**Files created:**
+- `src/pcap/builder.py`
+- `tests/test_pcap_builder.py`
+
+**Files modified:** None (`src/pcap/inventory.py`, `src/pcap/__init__.py`, `requirements.txt`, `AGENTS.md`, and `docs/agent_handoff/` untouched).
+
+**Features implemented:**
+- Source capture validation (reusing `inventory.validate_pcap` and rejecting missing, invalid, zero-packet, duplicate, and colliding paths).
+- Timestamp adjustment using Editcap (`-t <offset> -F pcapng`, positive and negative offsets, invoked only when `timestamp_offset_seconds != 0.0`).
+- PCAPNG merging using Mergecap (`-F pcapng -w <staged> ...`).
+- Ground-truth JSON manifest generation (`BuildManifest` / `SourceManifestEntry` with all required fields).
+- SHA-256 integrity checks (source and staged output hashes via `inventory.validate_pcap`).
+- Transactional overwrite protection (same-filesystem backups via `os.link` with `shutil.copy2` fallback; rollback on replacement failure; removal of newly created output if manifest replace fails).
+- Same-filesystem temporary staging (`tempfile.TemporaryDirectory(dir=...)` in output and manifest parent directories, cleaned up on success or failure).
+- Portable manifest paths (project-relative POSIX paths inside `project_root`; bare filenames outside `project_root`).
+- Output format validation (`.pcapng` extension required upfront and `file_format == "pcapng"` verified post-merge).
+
+**Reported test runs:** *(reported by earlier turn in this session — re-verify in new session)*
+1. **Initial run:** `.venv/bin/python -m pytest -v tests/test_pcap_builder.py` → **`11 passed, 3 failed`** in `10.32s`.
+   - All 3 failures were in test assertions only (`builder.py` required no edits):
+     - `test_build_single_source_capture_without_editcap` — monkeypatching `builder.subprocess.run` also captured `inventory`'s `capinfos`/`tshark` calls (5 calls total instead of 1).
+     - `test_rejects_duplicate_source_paths_and_collisions` — asserted `"output_path must not match"` when testing a `manifest_path` collision.
+     - `test_subprocess_failures_and_timeouts_clean_up_temp_dirs` — fakes intercepted `capinfos`/`tshark` during source validation before reaching `editcap`/`mergecap`.
+2. **Final Builder test run (after fixing those 3 test assertions):** `.venv/bin/python -m pytest -v tests/test_pcap_builder.py` → **`14 passed, 0 failed`** in `7.56s`.
+
+Exact passing tests reported:
+1. `test_build_single_source_capture_without_editcap` — PASSED
+2. `test_build_multiple_sources_and_manifest_correctness` — PASSED
+3. `test_manifest_portability_outside_project_root` — PASSED
+4. `test_timestamp_offset_positive_and_negative` — PASSED
+5. `test_rejects_missing_invalid_and_zero_packet_sources` — PASSED
+6. `test_rejects_duplicate_source_paths_and_collisions` — PASSED
+7. `test_rejects_non_pcapng_output_extension` — PASSED
+8. `test_existing_output_and_manifest_protection` — PASSED
+9. `test_transactional_overwrite_rolls_back_on_manifest_replace_failure` — PASSED
+10. `test_rollback_removes_new_output_when_manifest_replace_fails` — PASSED
+11. `test_subprocess_failures_and_timeouts_clean_up_temp_dirs` — PASSED
+12. `test_post_merge_format_mismatch_rejected` — PASSED
+13. `test_write_manifest_overwrite_protection` — PASSED
+14. `test_invalid_arguments_raise_value_error` — PASSED
+
+**Caveat:** `tests/test_pcap_inventory.py` (and therefore the **complete test suite**) was **not** rerun after `TASK-003`.
+
+---
+
+## Response 6 — Handoff Documentation Update (`TASK-005`, `2026-12-20`)
+
+- Verified clean working tree at `907d83f` (`Implement offline PCAP builder`) and `8839bac` (`Add persistent AI agent handoff documentation`).
+- Updated `PROJECT_STATE.md`, `TASK_HISTORY.md`, `PROMPT_ARCHIVE.md`, `AGENT_RESPONSE_ARCHIVE.md`, `KNOWN_ISSUES.md`, and `NEXT_AGENT_START_HERE.md` to record `TASK-003` as `IMPLEMENTED`.
+- No application code, tests, or `AGENTS.md` were modified; nothing was committed.

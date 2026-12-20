@@ -126,4 +126,56 @@ Chronological log of all known development tasks. Pre-conversation setup tasks a
   - No application code or installation commands executed.
 - **Test results:** None executed (documentation-only task; running application code was explicitly prohibited).
 - **Problems encountered:** Pre-conversation setup prompts and original APT/pip install commands are not available in accessible conversation history and are marked unavailable.
-- **Final status:** Created — awaiting user review before committing.
+- **Final status:** Completed and committed (`8839bac`).
+
+---
+
+## TASK-003 (Implementation) — Offline PCAP Builder
+
+- **Date:** `2026-12-20` (approved implementation prompt received `2026-12-20T09:14:16+05:30`; committed by user as `907d83f`)
+- **Objective:** Implement `src/pcap/builder.py` and `tests/test_pcap_builder.py` incorporating the four approved adjustments (transactional overwrite safety, same-filesystem temporary staging, portable manifest paths, `.pcapng` extension & format enforcement), reusing `src/pcap/inventory.py` unchanged.
+- **Prompt given to Antigravity:** See [`PROMPT_ARCHIVE.md`](PROMPT_ARCHIVE.md#task-003-implementation--approved-offline-pcap-builder).
+- **Implementation performed:**
+  - Source capture validation (reusing `inventory.validate_pcap` for existence, readability, format, SHA-256, and non-zero packet count; rejecting duplicate resolved paths and source/output/manifest collisions).
+  - Timestamp adjustment using Editcap (`-t <offset> -F pcapng`, supporting positive and negative offsets, invoked only when `timestamp_offset_seconds != 0.0`).
+  - PCAPNG merging using Mergecap (`-F pcapng -w <staged> ...`).
+  - Ground-truth JSON manifest generation (`output_filename`, `output_path`, `created_at`, `output_packet_count`, `output_sha256`, and per-source metadata including `source_filename`, `source_path`, `source_sha256`, `scenario_name`, `expected_category`, original start/end timestamps, and applied offset).
+  - SHA-256 integrity checks (via `inventory.validate_pcap` on sources and staged merged output).
+  - Transactional overwrite protection (`overwrite=False` refuses existing output/manifest; `overwrite=True` backs up existing files via hardlink with `shutil.copy2` fallback and rolls back on replace failure).
+  - Same-filesystem temporary staging (`tempfile.TemporaryDirectory(dir=...)` in output and manifest parent directories, cleaned up on success or failure).
+  - Portable manifest paths (project-relative POSIX paths inside `project_root`; bare filename fallback outside `project_root`).
+  - Output format validation (`.pcapng` extension required upfront; post-merge `validate_pcap` must verify `file_format == "pcapng"` and `packet_count > 0`).
+- **Files created or modified:**
+  - Created: `src/pcap/builder.py`
+  - Created: `tests/test_pcap_builder.py`
+  - Modified: None (`src/pcap/inventory.py`, `src/pcap/__init__.py`, `requirements.txt`, `AGENTS.md`, and `docs/agent_handoff/` left untouched during this task).
+- **Dependencies added:** None.
+- **Commands executed:**
+  - `.venv/bin/python -m pytest -v tests/test_pcap_builder.py` (initial run)
+  - `.venv/bin/python -m pytest -v tests/test_pcap_builder.py` (final run after fixing 3 test assertions)
+  - `git status -s`
+- **Test results:**
+  - Initial run: **11 passed, 3 failed** in `10.32s` (all 3 failures were test assertions only; `builder.py` required no changes).
+  - Final Builder test run: **14 passed, 0 failed** in `7.56s`.
+  - **Complete test suite:** Not yet rerun after this task (`tests/test_pcap_inventory.py` was not re-executed).
+- **Problems encountered:**
+  - `test_build_single_source_capture_without_editcap` spied on `builder.subprocess.run`, which shares the `subprocess` module object with `inventory.py`, so it captured all 5 calls (`capinfos`, `tshark`, `mergecap`, `capinfos`, `tshark`) instead of 1.
+  - `test_rejects_duplicate_source_paths_and_collisions` matched `"output_path must not match"` instead of `"manifest_path must not match"`.
+  - `test_subprocess_failures_and_timeouts_clean_up_temp_dirs` intercepted `capinfos`/`tshark` during source validation before reaching `editcap`/`mergecap`.
+  - All 3 were fixed in `tests/test_pcap_builder.py`; `src/pcap/builder.py` required no edits.
+- **Final status:** **IMPLEMENTED** and committed (`907d83f`).
+
+---
+
+## Task 5 — Handoff Documentation Update (Post `TASK-003`)
+
+- **Date:** `2026-12-20` (prompt received `2026-12-20T09:19:28+05:30`)
+- **Objective:** Update the six living handoff documents in `docs/agent_handoff/` to reflect `TASK-003` completion without modifying code, tests, or `AGENTS.md`, and without committing.
+- **Prompt given to Antigravity:** See [`PROMPT_ARCHIVE.md`](PROMPT_ARCHIVE.md#task-005--handoff-documentation-update-post-task-003).
+- **Implementation performed:** Updated `PROJECT_STATE.md`, `TASK_HISTORY.md`, `PROMPT_ARCHIVE.md`, `AGENT_RESPONSE_ARCHIVE.md`, `KNOWN_ISSUES.md`, and `NEXT_AGENT_START_HERE.md`.
+- **Files created or modified:** Modified those 6 Markdown files only.
+- **Dependencies added:** None.
+- **Commands executed:** Read-only `git status -s` and `git log -n 3 --oneline`.
+- **Test results:** None executed (documentation-only update; complete test suite remains un-rerun).
+- **Problems encountered:** None.
+- **Final status:** Completed — awaiting user review before committing.

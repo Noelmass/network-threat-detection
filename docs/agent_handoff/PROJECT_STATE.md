@@ -1,6 +1,6 @@
 # Project State
 
-**Last updated:** `2026-12-20` (recorded during Task 4: persistent handoff documentation creation, at commit `f569a7c2eef1e0a42466a1907f4073065f465310` before committing `docs/agent_handoff/`).
+**Last updated:** `2026-12-20` (recorded after `TASK-003` implementation commit `907d83f` during handoff doc update; working tree will show the 6 updated `docs/agent_handoff/` files uncommitted until reviewed).
 
 ## Project Objective
 
@@ -12,10 +12,10 @@ The system must never capture live traffic, open sockets, inject/replay packets 
 
 - **Active stage (`AGENTS.md` Section 10):** PCAP Management Foundation (Stage 1).
 - Immediate stage objectives:
-  1. PCAP inventory and validation — **Completed**
-  2. Offline PCAP construction and merging (PCAP Builder) — **In Progress (design proposed; awaiting user approval before writing code)**
-  3. Scenario manifest generation — **Pending** (initial JSON manifest is part of the proposed PCAP Builder scope)
-  4. PCAP integrity verification — **Partially implemented** (SHA-256 hashing and `capinfos`/`tshark` verification exist in `inventory.py`; builder output verification is pending)
+  1. PCAP inventory and validation — **Completed** (`src/pcap/inventory.py`, commit `f569a7c`)
+  2. Offline PCAP construction and merging (PCAP Builder) — **Completed / IMPLEMENTED** (`src/pcap/builder.py`, commit `907d83f`)
+  3. Scenario manifest generation — **Implemented (JSON build manifest in `src/pcap/builder.py`)**; broader scenario dataset workflows remain pending
+  4. PCAP integrity verification — **Implemented** (SHA-256 hashing + `capinfos`/`tshark` verification in `inventory.py`, reused pre- and post-merge by `builder.py`)
 
 ## Task Status Breakdown
 
@@ -30,16 +30,21 @@ The system must never capture live traffic, open sockets, inject/replay packets 
 3. **Task 2 — PCAP Inventory and Validation** (`2026-12-20`, committed in `f569a7c`):
    - Created `src/pcap/__init__.py`, `src/pcap/inventory.py`, and `tests/test_pcap_inventory.py`.
    - Executed `.venv/bin/python -m pytest -v tests/test_pcap_inventory.py`: **16 passed, 0 failed** in `3.25s`.
+4. **Task 4 — Persistent Agent Handoff Documentation** (`2026-12-20`, committed in `8839bac`):
+   - Created 10 documentation files under `docs/agent_handoff/`.
+5. **TASK-003 — Offline PCAP Builder** (`2026-12-20`, Status: **IMPLEMENTED**, committed in `907d83f`):
+   - Created `src/pcap/builder.py` and `tests/test_pcap_builder.py` without modifying `src/pcap/inventory.py` or `src/pcap/__init__.py`.
+   - Implemented: source capture validation (reusing `inventory.validate_pcap`), timestamp adjustment using Editcap (positive and negative offsets, only when non-zero), PCAPNG merging using Mergecap, ground-truth JSON manifest generation, SHA-256 integrity checks, transactional overwrite protection with backup/rollback, same-filesystem temporary staging and cleanup, portable manifest paths (project-relative inside repo, bare filename outside), and `.pcapng` output extension & format validation.
+   - Initial Builder test run: **11 passed, 3 failed** in `10.32s` (3 test-assertion mismatches only; no changes to `builder.py`).
+   - Final Builder test run: **14 passed, 0 failed** in `7.56s`.
+   - **Important:** The **complete test suite** (including `tests/test_pcap_inventory.py` alongside `tests/test_pcap_builder.py`) has **not yet been rerun** after `TASK-003`.
 
-### In-Progress Tasks (Awaiting Approval / Not Yet Implemented)
-- **Task 3 — Offline PCAP Builder (`src/pcap/builder.py`, `tests/test_pcap_builder.py`)**:
-  - Proposed interfaces, data structures, error mapping, and test plan were delivered to the user on `2026-12-20`.
-  - **No files have been created or modified** for the builder yet; awaiting explicit user approval of the proposed interfaces.
-- **Task 4 — Persistent Agent Handoff Documentation (`docs/agent_handoff/`)**:
-  - Documentation files created during this task; awaiting user review before committing to Git.
+### In-Progress Tasks
+- **Handoff Documentation Update (`docs/agent_handoff/`):** Updated 6 living documents to record `TASK-003` completion; awaiting user review before committing.
 
 ### Pending Tasks (Not Started)
-- Implement and test `src/pcap/builder.py` and `tests/test_pcap_builder.py` (once approved).
+- Rerun the **complete test suite** (`.venv/bin/python -m pytest -v`) to verify `tests/test_pcap_inventory.py` and `tests/test_pcap_builder.py` together.
+- Optionally export `builder.py` symbols from `src/pcap/__init__.py` (only if explicitly approved).
 - Install and configure **Zeek** and **CICFlowMeter**.
 - Build offline PCAP extraction pipelines (Zeek log parsing, CICFlowMeter flow extraction).
 - Event normalization and feature engineering (Pandas, NumPy).
@@ -53,12 +58,14 @@ The system must never capture live traffic, open sockets, inject/replay packets 
 
 - [`src/pcap/__init__.py`](../../src/pcap/__init__.py) (19 lines) — exports `DEFAULT_TIMEOUT_SECONDS`, `SUPPORTED_EXTENSIONS`, `PcapValidationResult`, `compute_sha256`, `inventory_directory`, `validate_pcap`.
 - [`src/pcap/inventory.py`](../../src/pcap/inventory.py) (429 lines) — offline read-only PCAP/PCAPNG validation (`validate_pcap`), SHA-256 hashing (`compute_sha256`), `capinfos` metadata extraction, `tshark` read verification, and recursive directory inventory (`inventory_directory`).
+- [`src/pcap/builder.py`](../../src/pcap/builder.py) — offline PCAP/PCAPNG builder (`build_pcap`, `write_manifest`, `SourceCapture`, `SourceManifestEntry`, `BuildManifest`, `PcapBuildResult`, `PcapBuildError`) reusing `inventory.validate_pcap` with Editcap offsets, Mergecap PCAPNG merging, transactional overwrite rollback, same-filesystem staging, portable manifest paths, and `.pcapng` format validation.
 
-*(No `src/__init__.py` exists; Python 3.13 implicit namespace package resolution is used.)*
+*(No `src/__init__.py` exists; Python 3.13 implicit namespace package resolution is used. `src/pcap/__init__.py` was intentionally not modified during `TASK-003`.)*
 
 ## Existing Test Files
 
 - [`tests/test_pcap_inventory.py`](../../tests/test_pcap_inventory.py) (328 lines) — 16 pytest tests using Scapy offline `wrpcap()` / `wrpcapng()`, temporary directories, and monkeypatched subprocess failure scenarios.
+- [`tests/test_pcap_builder.py`](../../tests/test_pcap_builder.py) — 14 pytest tests covering real `editcap`/`mergecap`/`capinfos`/`tshark` integration, manifest portability, transactional rollback, overwrite protection, collision rejection, `.pcapng` validation, and mocked subprocess error/timeout cleanup.
 
 ## Other Repository Files
 
@@ -72,9 +79,9 @@ The system must never capture live traffic, open sockets, inject/replay packets 
 ## Current Git State
 
 - **Branch:** `main` tracking `origin/main`
-- **HEAD commit (before creating `docs/agent_handoff/`):** `f569a7c2eef1e0a42466a1907f4073065f465310` (`Add PCAP inventory and validation`)
-- **Working tree before Task 4:** clean (`## main...origin/main`)
-- **Working tree after Task 4:** untracked `docs/agent_handoff/` directory (awaiting user review before commit)
+- **HEAD commit (before this handoff doc update):** `907d83f` (`Implement offline PCAP builder`)
+- **Working tree before this doc update:** clean (`## main...origin/main`)
+- **Working tree after this doc update:** modified 6 files under `docs/agent_handoff/` (awaiting user review before commit)
 
 Recent commits (oldest to newest):
 
@@ -85,6 +92,8 @@ Recent commits (oldest to newest):
 | `07cf6be` | `2026-12-19 23:33:39 +0530` | `Merge branch 'main' of https://github.com/Noelmass/network-threat-detection` | Merge commit |
 | `88d1819` | `2026-12-20 08:51:03 +0530` | `AGENTS.MD` | `AGENTS.md` |
 | `f569a7c` | `2026-12-20 08:58:18 +0530` | `Add PCAP inventory and validation` | `src/pcap/__init__.py`, `src/pcap/inventory.py`, `tests/test_pcap_inventory.py` |
+| `8839bac` | `2026-12-20` | `Add persistent AI agent handoff documentation` | `docs/agent_handoff/` (10 files) |
+| `907d83f` | `2026-12-20` | `Implement offline PCAP builder` | `src/pcap/builder.py`, `tests/test_pcap_builder.py` |
 
 ## Current Environment Status
 
@@ -98,8 +107,12 @@ See [`ENVIRONMENT.md`](ENVIRONMENT.md) for complete versions and details.
 
 ## Last Known Successful Tests
 
-- **Command:** `.venv/bin/python -m pytest -v tests/test_pcap_inventory.py`
-- **Date:** `2026-12-20`
-- **Result:** `16 passed in 3.25s` (0 failed, 0 skipped)
+- **Inventory tests (`TASK-002`, `2026-12-20`):**
+  - Command: `.venv/bin/python -m pytest -v tests/test_pcap_inventory.py`
+  - Result: `16 passed in 3.25s` (0 failed, 0 skipped)
+- **Builder tests (`TASK-003`, `2026-12-20`):**
+  - Initial run: `.venv/bin/python -m pytest -v tests/test_pcap_builder.py` → `11 passed, 3 failed in 10.32s` (all 3 failures were test-assertion issues; fixed in `tests/test_pcap_builder.py`)
+  - Final run: `.venv/bin/python -m pytest -v tests/test_pcap_builder.py` → `14 passed, 0 failed in 7.56s`
+- **Complete test suite status:** The **complete test suite** (running `tests/test_pcap_inventory.py` and `tests/test_pcap_builder.py` together) has **not yet been rerun** after `TASK-003`.
 - **Scope caveat:** Tests ran only against synthetic offline captures generated via Scapy's `wrpcap()` / `wrpcapng()` inside temporary directories; no real sample PCAP files existed in the repository.
-- **Note for next agent:** Treat this as a previously reported result and re-run pytest when resuming (see [`NEXT_AGENT_START_HERE.md`](NEXT_AGENT_START_HERE.md)).
+- **Note for next agent:** Treat these as previously reported results and re-run the complete pytest suite when resuming (see [`NEXT_AGENT_START_HERE.md`](NEXT_AGENT_START_HERE.md)).

@@ -219,7 +219,7 @@ Before implementation, explain the proposed function interfaces and wait for app
 - **Task identifier:** `TASK-004`
 - **Timestamp:** `2026-12-20T09:08:04+05:30`
 - **Purpose:** Create `docs/agent_handoff/` with 10 persistent handoff Markdown documents without modifying code, tests, dependencies, or `AGENTS.md`.
-- **Resulting implementation status:** Completed (awaiting user review before committing).
+- **Resulting implementation status:** Completed and committed (`8839bac`).
 
 ### Original Prompt
 
@@ -316,3 +316,117 @@ Wait for user review before committing anything.
 ```
 
 *(Note: In Task 4 above, section headings A–J are summarized in brackets only to avoid excessively duplicating the 10-file specification already reflected across this directory; all other wording is preserved verbatim.)*
+
+---
+
+## TASK-003 (Implementation) — Approved Offline PCAP Builder
+
+- **Task identifier:** `TASK-003` (Implementation approval)
+- **Timestamp:** `2026-12-20T09:14:16+05:30`
+- **Purpose:** Approve the proposed PCAP Builder architecture with four adjustments and authorize creating `src/pcap/builder.py` and `tests/test_pcap_builder.py`.
+- **Resulting implementation status:** **IMPLEMENTED** and committed (`907d83f`). Initial run: `11 passed, 3 failed`. Final Builder test run: `14 passed, 0 failed`. Complete test suite not yet rerun.
+
+### Original Prompt
+
+```text
+Your proposed PCAP Builder architecture is approved.
+
+Proceed with creating:
+- src/pcap/builder.py
+- tests/test_pcap_builder.py
+
+Before implementation, incorporate these four adjustments:
+
+1. TRANSACTIONAL OVERWRITE SAFETY
+
+When overwrite=True and destination files already exist:
+- Never destroy the previous working output or manifest before the replacements are ready.
+- Preserve backups of existing files.
+- If either replacement fails, attempt to restore the previous files.
+- Test rollback behaviour.
+
+2. TEMPORARY FILES
+
+Stage the final PCAPNG output on the same filesystem as its destination to avoid cross-device atomic move failures.
+
+Use safe temporary directories and clean them up after success or failure.
+
+3. MANIFEST PORTABILITY
+
+Prefer project-relative source paths in the JSON manifest when the sources are inside the repository.
+
+Do not unnecessarily expose absolute system paths or usernames.
+
+4. OUTPUT FORMAT
+
+Require the final output filename to use the .pcapng extension and verify that the actual output format is PCAPNG.
+
+All other proposed interfaces, validation logic, error handling and test cases are approved.
+
+IMPORTANT:
+- Reuse the existing inventory.py.
+- Do not modify inventory.py.
+- Do not add dependencies.
+- Do not modify unrelated files.
+- Do not implement traffic generation or replay.
+- Execute the tests and report actual results.
+
+You have approval to implement the two specified files.
+```
+
+---
+
+## Task 5 — Handoff Documentation Update (Post `TASK-003`)
+
+- **Task identifier:** `TASK-005`
+- **Timestamp:** `2026-12-20T09:19:28+05:30`
+- **Purpose:** Update the six living handoff documents in `docs/agent_handoff/` to record `TASK-003` completion without modifying code, tests, or `AGENTS.md`, and without committing.
+- **Resulting implementation status:** Completed (awaiting user review before committing).
+
+### Original Prompt
+
+```text
+Update the persistent project handoff documentation to reflect completion of the PCAP Builder task.
+
+Update:
+- PROJECT_STATE.md
+- TASK_HISTORY.md
+- PROMPT_ARCHIVE.md
+- AGENT_RESPONSE_ARCHIVE.md
+- KNOWN_ISSUES.md
+- NEXT_AGENT_START_HERE.md
+
+Record:
+
+TASK-003: Offline PCAP Builder
+Status: IMPLEMENTED
+
+Created:
+- src/pcap/builder.py
+- tests/test_pcap_builder.py
+
+Reported tests:
+- Initial run: 11 passed, 3 failed.
+- Final Builder test run: 14 passed, 0 failed.
+
+Record the implemented features:
+- Source capture validation.
+- Timestamp adjustment using Editcap.
+- PCAPNG merging using Mergecap.
+- Ground-truth JSON manifest generation.
+- SHA-256 integrity checks.
+- Transactional overwrite protection.
+- Same-filesystem temporary staging.
+- Portable manifest paths.
+- Output format validation.
+
+Clearly state that the complete test suite has not yet been rerun after this task.
+
+Archive the actual approved PCAP Builder implementation prompt from the conversation if available. Do not invent missing content.
+
+Do not modify application code or tests.
+Do not change AGENTS.md.
+Do not commit anything.
+
+Report all documentation changes.
+```
