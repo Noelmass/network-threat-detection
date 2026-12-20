@@ -255,4 +255,48 @@ Chronological log of all known development tasks. Pre-conversation setup tasks a
 - **Commands executed:** Read-only `git status`, `git log`, `git diff`, `find data -ls`, `find docs`, `ps aux`, `.venv/bin/python --version`, `which ...`, and final `git diff --check` / `git status -uall -s`.
 - **Test results:** None executed (documentation-only recovery; optional full pytest suite `.venv/bin/python -m pytest -v` remains pending).
 - **Problems encountered:** None.
+- **Final status:** Completed and committed (`e81daa5`).
+
+---
+
+## Task 10 — Offline Extraction Tool Validation (CICFlowMeter & Zeek)
+
+- **Date:** `2026-12-20`
+- **Objective:** Validate existing offline Zeek and CICFlowMeter installations against acquired CTU captures before implementing Python extraction wrappers.
+- **CICFlowMeter validation (`cicflowmeter==0.5.0`, offline `-f` mode, `TZ=UTC`):**
+  - Environment: installed in `.venv` with local patch in `.venv/lib/python3.13/site-packages/cicflowmeter/sniffer.py` (backup at `sniffer.py.bak`) fixing CLI argument mismatch in `create_sniffer()`.
+  - **CTU Normal DNS:** `1,787` flows, `82` features, UDP only, zero missing values, UTC timestamp conversion corrected via `TZ=UTC`.
+  - **CTU Botnet 42:** `20,189` flows, `82` features, TCP `13,023` / UDP `7,166`, zero missing values, UTC timestamps verified.
+- **Zeek validation (`8.0.12`, `/opt/zeek/bin/zeek`):**
+  - Command: `cd data/processed/zeek/ctu_botnet42_validation && /opt/zeek/bin/zeek -r ../../../raw/ctu_botnet42/botnet-capture-20110810-neris.pcap LogAscii::use_json=T`
+  - Execution: exit code `0`, `19` seconds, no `reporter.log` / extraction errors, raw PCAP untouched.
+  - Output: 14 log files generated (`33M` total). Key validated logs:
+    - `conn.log` (`12,348,922` bytes): `31,736` valid JSON records, `0` parse errors; protocols TCP `22,660`, UDP `8,951`, ICMP `124`, `unknown_transport` `1`.
+    - `dns.log` (`21,062,127` bytes): `59,381` valid JSON records, `0` parse errors; `7,216` unique queried domains after lowercase normalization (`7,217` exact).
+    - `weird.log` (`40,263` bytes): `183` traffic/protocol-anomaly entries (not extraction errors).
+- **Files created or modified (repo tracked):** None (outputs live under Git-ignored `data/processed/zeek/ctu_botnet42_validation/`).
+- **Dependencies added (in `.venv`, not yet in `requirements.txt`):** `cicflowmeter==0.5.0` (installed outside this doc session; see `ENVIRONMENT.md`).
+- **Problems encountered:** Default shell `PATH` resolution for `zeek` was inconsistent (resolved with `/opt/zeek/bin/zeek`). Zeek emitted additional logs that must be ignored downstream (`conn.log` and `dns.log` only).
+- **Final status:** Completed (validation only; extraction wrappers not yet built).
+
+---
+
+## Task 11 — Record Extraction Tool Validation Results
+
+- **Date:** `2026-12-20` (prompt received `2026-12-20T12:28:23+05:30`)
+- **Objective:** Update handoff documentation (`ENVIRONMENT.md`, `PROJECT_STATE.md`, `KNOWN_ISSUES.md`, `TASK_HISTORY.md`, `TECHNICAL_DECISIONS.md`) to record completed Zeek and CICFlowMeter validations without changing code, tests, dependencies, or configs.
+- **Files modified:** Those 5 Markdown files under `docs/agent_handoff/`.
+- **Commands executed:** Read-only `git status -s`, `git log -n 5 --oneline`, `ls -la .venv/lib/python3.13/site-packages/cicflowmeter/sniffer.py*`, `.venv/bin/python -m pip show cicflowmeter`, and `git diff --check`.
+- **Test results:** None executed (documentation-only task).
+- **Final status:** Completed — superseded by `TASK-012` reconciliation below (awaiting user review before committing).
+
+---
+
+## Task 12 — Reconcile Handoff Documentation and Verify Full Test Suite
+
+- **Date:** `2026-12-20` (prompt received `2026-12-20T12:31:05+05:30`)
+- **Objective:** Reconcile remaining stale references in `AGENTS.md`, `ARCHITECTURE.md`, and `NEXT_AGENT_START_HERE.md`, document CICFlowMeter's reproducibility/patch gap clearly, fix the `TD-13` typo, archive the Zeek validation prompt/response, and execute the complete pytest suite.
+- **Files modified:** `AGENTS.md`, `docs/agent_handoff/ARCHITECTURE.md`, `docs/agent_handoff/NEXT_AGENT_START_HERE.md`, `docs/agent_handoff/ENVIRONMENT.md`, `docs/agent_handoff/KNOWN_ISSUES.md`, `docs/agent_handoff/PROJECT_STATE.md`, `docs/agent_handoff/TECHNICAL_DECISIONS.md`, `docs/agent_handoff/PROMPT_ARCHIVE.md`, `docs/agent_handoff/AGENT_RESPONSE_ARCHIVE.md`, `docs/agent_handoff/TASK_HISTORY.md`.
+- **Commands executed:** `git status -s`, `git log -n 3 --oneline`, `.venv/bin/python -m pytest -v`, read-only `diff -u` of `cicflowmeter/sniffer.py.bak` vs `sniffer.py`, and `git diff --check`.
+- **Test results:** `.venv/bin/python -m pytest -v` → **`30 passed in 10.72s`** (0 failed, 0 skipped — `tests/test_pcap_builder.py`: 14, `tests/test_pcap_inventory.py`: 16).
 - **Final status:** Completed — awaiting user review before committing.

@@ -26,8 +26,8 @@ Available tools:
 - Mergecap
 - Editcap
 - Capinfos
-- Zeek (to be installed/configured)
-- CICFlowMeter (to be installed/configured)
+- Zeek `8.0.12` (`/opt/zeek/bin/zeek`, validated offline)
+- CICFlowMeter `0.5.0` (`.venv`, offline `-f` with `TZ=UTC`, validated offline; see `docs/agent_handoff/ENVIRONMENT.md` and `KNOWN_ISSUES.md` for local patch and `requirements.txt` status)
 
 ## 3. Technology Architecture
 
@@ -153,9 +153,9 @@ PCAP management foundation (`src/pcap/inventory.py` and `src/pcap/builder.py`) i
 
 The **next technical stage** is **Offline Network Traffic Extraction**:
 
-1. Zeek installation/configuration (offline `-r` mode; connection metadata and DNS event extraction for DGA).
-2. CICFlowMeter installation/configuration (offline bidirectional flow extraction for DDoS and port scanning).
-3. Basic event output inspection.
+1. Zeek (`8.0.12`, `/opt/zeek/bin/zeek`) installation and offline validation — completed (consume only `conn.log` and `dns.log`).
+2. CICFlowMeter (`0.5.0`, `.venv`, offline `-f` with `TZ=UTC`) installation and offline validation — completed (local `sniffer.py` patch active; not yet declared in `requirements.txt`).
+3. Extraction wrappers, pipeline integration, and runtime feature schema inspection across remaining captures — pending (not implemented yet).
 
 TLS and other unnecessary protocol extraction should not become separate detection features.
 

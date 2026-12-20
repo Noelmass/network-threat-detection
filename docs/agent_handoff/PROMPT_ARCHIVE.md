@@ -591,3 +591,32 @@ Proceed with the following:
 
 Strict rules: preserve uncommitted changes; do not modify src/, tests/, requirements.txt, or datasets; do not download, merge PCAPs, install dependencies, commit, or push.
 ```
+
+---
+
+## Task 10 — Validate Zeek on CTU Botnet 42 PCAP
+
+- **Task identifier:** `TASK-010` (Zeek validation)
+- **Timestamp:** `2026-12-20T12:22:10+05:30`
+- **Purpose:** Run the installed Zeek offline (`-r ... LogAscii::use_json=T`) on `data/raw/ctu_botnet42/botnet-capture-20110810-neris.pcap` into `data/processed/zeek/ctu_botnet42_validation/` and validate `conn.log` and `dns.log`.
+- **Resulting implementation status:** Completed (`Zeek 8.0.12` at `/opt/zeek/bin/zeek`, exit `0`, `19s`, zero JSON/extraction errors; see `AGENT_RESPONSE_ARCHIVE.md` Response 11).
+
+### Original Prompt (Key Scope Preserved)
+
+```text
+Task: Validate Zeek on CTU Botnet 42 PCAP
+
+Input PCAP: data/raw/ctu_botnet42/botnet-capture-20110810-neris.pcap
+Output directory: data/processed/zeek/ctu_botnet42_validation/
+
+1. Verify input exists and is readable.
+2. Stop if conn.log or dns.log already exist (do not overwrite).
+3. Run from output directory: zeek -r ../../../raw/ctu_botnet42/botnet-capture-20110810-neris.pcap LogAscii::use_json=T
+4. Validate conn.log and dns.log (non-empty, record count, JSON parsing, missing/null fields, proto distribution, UTC min/max timestamps, DNS unique domains).
+5. Check extraction errors and explain warnings.
+6. Report generated files and sizes.
+
+Constraints: strictly offline, no installs, no code/config/dataset changes, no extraction pipeline/detectors yet, no commits.
+```
+
+*(Note: Long formatting/rubric text condensed; exact full prompt exists in conversation transcript.)*

@@ -207,3 +207,23 @@ Created `docs/TRAFFIC_CORPUS.md` and `data/manifests/corpus_sources.yaml`; updat
 - Confirmed HEAD at `62305da`, no running validation processes, all 7 local uncommitted files intact, and `task-181`/`task-186` completed successfully for `Friday-WorkingHours.pcapng`.
 - Applied approved recovery updates to `AGENTS.md` (typo fix only), `docs/security/DATASET_ARTIFACT_AUDIT.md` (dated post-download addendum preserving original snapshot), and the six handoff docs (`PROJECT_STATE.md`, `TASK_HISTORY.md`, `PROMPT_ARCHIVE.md`, `AGENT_RESPONSE_ARCHIVE.md`, `KNOWN_ISSUES.md`, `NEXT_AGENT_START_HERE.md`).
 - No source code, tests, `requirements.txt`, or datasets were modified; nothing was committed or pushed.
+
+---
+
+## Response 11 — Zeek Validation on CTU Botnet 42 (`TASK-010`, `2026-12-20`)
+
+- Executed `/opt/zeek/bin/zeek` (`8.0.12`) offline on `data/raw/ctu_botnet42/botnet-capture-20110810-neris.pcap` into `data/processed/zeek/ctu_botnet42_validation/` (`19s`, exit `0`, no `reporter.log`, raw PCAP untouched).
+- `14` log files generated (`33M` total). Key validated logs:
+  - `conn.log` (`12,348,922` bytes): `31,736` valid JSON objects, `0` errors; `proto` — `tcp`: `22,660`, `udp`: `8,951`, `icmp`: `124`, `unknown_transport`: `1`; UTC span `2011-08-10T09:04:23.241037+00:00` → `2011-08-10T13:49:23.463355+00:00`.
+  - `dns.log` (`21,062,127` bytes): `59,381` valid JSON objects, `0` errors; `7,217` exact / `7,216` lowercase unique domains; `qtype_name` led by `MX` (`36,108`) and `A` (`22,308`); UTC span `2011-08-10T09:04:24.405753+00:00` → `2011-08-10T13:49:03.494367+00:00`.
+  - `weird.log` (`40,263` bytes): `183` traffic/protocol-anomaly entries (not extraction failures).
+- Zeek JSON omits unset optional fields instead of emitting `null`. Pipeline must consume only `conn.log` and `dns.log`.
+
+---
+
+## Response 12 — Handoff Reconciliation & Full Test Suite (`TASK-012`, `2026-12-20`)
+
+- Reconciled `AGENTS.md`, `ARCHITECTURE.md`, and `NEXT_AGENT_START_HERE.md` with validated Zeek `8.0.12` (CTU Botnet 42) and CICFlowMeter `0.5.0` (CTU Normal DNS & CTU Botnet 42), keeping extraction wrappers marked pending.
+- Clarified CICFlowMeter `requirements.txt` and local `sniffer.py` patch reproducibility gap in `ENVIRONMENT.md` and `KNOWN_ISSUES.md`; fixed `TD-13` typo in `TECHNICAL_DECISIONS.md`.
+- Executed full pytest suite: `.venv/bin/python -m pytest -v` → **`30 passed in 10.72s`** (0 failed, 0 skipped).
+- No application code, dependencies, datasets, or commits were made.

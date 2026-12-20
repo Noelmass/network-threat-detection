@@ -3,16 +3,20 @@
 **Last updated:** `2026-12-20`
 
 ## Unresolved Errors
-- **None currently reported** in existing code (`tests/test_pcap_inventory.py` reported 16/16 passed in `TASK-002`; `tests/test_pcap_builder.py` reported 14/14 passed in the final `TASK-003` run after fixing 3 test assertions).
-- **Complete test suite not yet rerun:** `tests/test_pcap_inventory.py` and `tests/test_pcap_builder.py` have not yet been executed together after `TASK-003`.
+- **Unresolved Errors:** None currently reported. Complete test suite verified in `TASK-012` (`.venv/bin/python -m pytest -v` → `30 passed in 10.72s`, 0 failed, 0 skipped).
 
 ## Missing Dependencies
 
-### External CLI Tools (Required for Future Stages)
-- **`zeek`:** Not found on `PATH` during inspection (`exit code 127`). Required before offline Zeek log extraction can be implemented.
-- **`cicflowmeter`:** Not found on `PATH` during inspection (`exit code 127`). Required before bidirectional flow extraction can be implemented. Note: whether the Python package or Java implementation will be used has not yet been decided.
+### External CLI Tools (Optional / Remaining)
 - **`clamscan` / `freshclam` / `sigtool` (optional AV scanning):** Not found on `PATH` during the `2026-12-20` security audit; ClamAV signature database status is unknown, so no antivirus scan has been executed on downloaded dataset files.
-- **Sandbox visibility note:** `ls -la /opt` returned `No such file or directory` inside the sandbox view on `2026-12-20`. If Zeek or CICFlowMeter are later installed in `/opt`, verify visibility/PATH explicitly.
+- **Note:** `zeek` (`8.0.12`, `/opt/zeek/bin/zeek`) and `cicflowmeter==0.5.0` (`.venv`) are **no longer missing** — both are installed and validated offline (see [`ENVIRONMENT.md`](ENVIRONMENT.md) and [`TASK_HISTORY.md`](TASK_HISTORY.md)).
+
+### Extraction Tool Caveats & Risks
+- **Zeek `PATH` inconsistency & sandbox visibility:** Default non-login shell `PATH` resolution for `zeek` is inconsistent (`which zeek` returned empty). Always support/resolve the absolute executable path `/opt/zeek/bin/zeek` in future wrappers. Restricted sandboxes may hide `/opt`.
+- **Zeek extra protocol logs:** By default Zeek generates additional logs (e.g., `ssl.log`, `x509.log`, `http.log`, `files.log`, `pe.log`, `smtp.log`, `ntlm.log`, `smb_mapping.log`, `sip.log`, `snmp.log`). The pipeline **must consume only `conn.log` and `dns.log`**, ignoring all other logs to preserve the approved scope (no TLS/encrypted-session features).
+- **Zeek JSON omitted fields & `weird.log`:** Zeek omits unset optional JSON keys instead of emitting `null` (handled downstream as missing). `weird.log` on CTU Botnet 42 contained `183` traffic/protocol-anomaly entries (not extraction errors).
+- **CICFlowMeter local `sniffer.py` patch & reproducibility gap:** `cicflowmeter==0.5.0` is installed locally in `.venv` (not yet declared in `requirements.txt`), and its working CLI currently relies on a local patch in `.venv/lib/python3.13/site-packages/cicflowmeter/sniffer.py` (backup at `sniffer.py.bak`) fixing a CLI argument mismatch in `create_sniffer()`. A normal package install does **not** automatically reproduce that patch, reinstalling/upgrading may overwrite it, and a reproducible integration approach has **not yet been decided**.
+- **CICFlowMeter `TZ=UTC` requirement:** Without `TZ=UTC`, CICFlowMeter timestamps reflect the VM local timezone instead of UTC. Extraction wrappers **must** pass `TZ=UTC`.
 
 ### Python Packages (Required for Future Stages — Not Needed Yet)
 - `scikit-learn` (ML models)
@@ -68,18 +72,18 @@
 - `CTU Mixed Capture 1` `SOURCE_README.md` notes UPnP traffic with strongly periodic behaviour was retained — expect this as an important false-positive test case during beaconing evaluation.
 
 ## Incomplete Features / Pending Work
-- **Complete test suite run after `TASK-003`:** Needs to be executed (`.venv/bin/python -m pytest -v`).
+- **Complete test suite verified (`TASK-012`):** `.venv/bin/python -m pytest -v` → `30 passed in 10.72s` (0 failed, 0 skipped).
 - **Package re-exports:** `src/pcap/__init__.py` currently exports only `inventory.py` symbols (not `builder.py` symbols) because `TASK-003` restricted edits to the two new builder files.
 - **Missing directories:** `data/raw/` (populated), `data/processed/` (empty), `data/sample_pcaps/` (empty), and `data/manifests/` (`corpus_sources.yaml`) now exist; `models/` and `logs/` do not exist yet.
 - **Real sample capture validation for `builder.py`:** `inventory.py` has now validated all 5 acquired real PCAP/PCAPNG captures; `builder.py` has only been tested against synthetic Scapy captures so far.
 - **CIC-IDS2017 Friday labelled flow CSV:** Not yet acquired (do not download without explicit user approval).
-- **Offline Network Traffic Extraction (next development stage):** Zeek installation/offline extraction, CICFlowMeter installation/offline flow extraction, connection metadata extraction, DNS events for DGA, flow features for DDoS/port scanning, and runtime feature schema inspection — **not started**.
+- **Offline Network Traffic Extraction implementation:** Zeek `8.0.12` and CICFlowMeter `0.5.0` are installed and validated offline; Python extraction wrappers, integration tests, and runtime schema inspection across remaining captures (e.g., `CIC-IDS2017 Friday`, `CTU-Normal-20`) are **not started yet**.
 - **Event normalization, feature engineering, 4 approved detection modules, alert engine, event replay, SQLite store, Streamlit/Plotly dashboard:** All **planned, not started**.
 - **Excluded categories (out of scope):** DNS Tunnelling, Malware Inside Encrypted Sessions, Data Exfiltration (`CIC-Bell-DNS-EXF-2021` deferred).
 
 ## Known Limitations & Documentation Gaps
-- **`requirements.txt` mixes direct and transitive/dev packages** (full `pip freeze` style, except `pip` itself is omitted).
+- **`requirements.txt` mixes direct and transitive/dev packages** (full `pip freeze` style, except `pip` itself is omitted) and does not yet include `cicflowmeter==0.5.0`.
 - **`README.md`** at the repository root is still a 1-line stub (`# network-threat-detection`) with no trailing newline.
-- **Missing pre-conversation history:** Exact prompts/commands used for VM setup, APT installation of Wireshark tools, and `.venv` creation/package installation are not available in conversation history.
-- **Complete test suite not rerun after `TASK-003`:** Only `tests/test_pcap_builder.py` was executed during `TASK-003`; `tests/test_pcap_inventory.py` remains at its `TASK-002` run (`16 passed in 3.25s`).
-- **`ENVIRONMENT.md` minor gap:** Does not yet list `file`/`7z`/`unzip`/`tar`/`unrar`/`rar` (available) or `clamscan`/`freshclam`/`sigtool` (unavailable), or the newly created `docs/security/DATASET_ARTIFACT_AUDIT.md`.
+- **Missing pre-conversation history:** Exact prompts/commands used for VM setup, APT installation of Wireshark tools, `.venv` creation/package installation, and Zeek/`cicflowmeter` installation are not available in conversation history.
+- **Complete test suite verified in `TASK-012`:** Previous `TASK-002`/`TASK-003` runs are superseded by the combined `30 passed in 10.72s` run on `2026-12-20`.
+- **Stale references:** `AGENTS.md`, `ARCHITECTURE.md`, and `NEXT_AGENT_START_HERE.md` have been reconciled with the validated Zeek/CICFlowMeter environment; `ENVIRONMENT.md` still omits `file`/archive tool availability and ClamAV status (documented in `DATASET_ARTIFACT_AUDIT.md` and above).

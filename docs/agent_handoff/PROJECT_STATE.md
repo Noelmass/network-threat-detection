@@ -1,6 +1,6 @@
 # Project State
 
-**Last updated:** `2026-12-20` (recorded during recovery of the interrupted architecture/corpus finalization task at HEAD `62305da`; working tree holds uncommitted approved documentation and corpus manifest updates awaiting user review).
+**Last updated:** `2026-12-20` (recorded after commit `e81daa5` to document completed offline Zeek and CICFlowMeter tool validations; working tree holds uncommitted handoff doc updates awaiting review).
 
 ## Project Objective
 
@@ -25,9 +25,9 @@ The system must never capture live traffic, open sockets, inject/replay packets 
 
 - **Completed stage:** PCAP Management Foundation (`src/pcap/inventory.py` and `src/pcap/builder.py`) and initial **Traffic Corpus Acquisition & Verification** (5 PCAP/PCAPNG captures validated via `inventory.validate_pcap` + 1 verified DGA Domains CSV; see [`docs/TRAFFIC_CORPUS.md`](../TRAFFIC_CORPUS.md) and [`data/manifests/corpus_sources.yaml`](../../data/manifests/corpus_sources.yaml)).
 - **Next development stage (`AGENTS.md` Section 10):** **Offline Network Traffic Extraction**:
-  1. Zeek installation and offline PCAP analysis (`-r` mode; connection metadata and DNS event extraction for DGA; no separate TLS detection features).
-  2. CICFlowMeter installation and offline flow extraction (for DDoS and port scanning).
-  3. Inspection of actual runtime feature schemas and basic event outputs.
+  1. Zeek (`8.0.12`, `/opt/zeek/bin/zeek`) installation & offline validation — **Completed** (pipeline must consume only `conn.log` and `dns.log`).
+  2. CICFlowMeter (`0.5.0`, `.venv`, offline `-f` with `TZ=UTC`) installation & offline validation — **Completed** (local `sniffer.py` patch active with `.bak` backup).
+  3. Offline extraction modules, integration wrapper design, and runtime feature schema verification — **Pending (not implemented yet)**.
 - Stage 1 objectives summary:
   1. PCAP inventory and validation — **Completed** (`src/pcap/inventory.py`, commit `f569a7c`)
   2. Offline PCAP construction and merging (PCAP Builder) — **Completed / IMPLEMENTED** (`src/pcap/builder.py`, commit `907d83f`)
@@ -60,23 +60,24 @@ The system must never capture live traffic, open sockets, inject/replay packets 
    - Recorded `ANOMALOUS_EPOCH_TIMESTAMPS` (`1970-01-01`) for `data/raw/ctu_normal_https/2017-04-30_win-normal.pcap` in `KNOWN_ISSUES.md` (subsequently also recorded in `TRAFFIC_CORPUS.md` and `corpus_sources.yaml`). Original PCAP preserved unchanged; relative timestamps required for future replay.
 8. **Task 7 — Dataset Artifact Security Audit** (`2026-12-20`, uncommitted):
    - Created `docs/security/DATASET_ARTIFACT_AUDIT.md` (static read-only audit of all 10 files under `data/raw/`; 0 executables, 0 archives, ClamAV unavailable). Original snapshot preserved with a dated post-download addendum for `CIC-IDS2017 Friday`.
-9. **Task 8 — Finalize Detection Scope & Traffic Corpus Verification (Recovered & Completed)** (`2026-12-20`, uncommitted):
+9. **Task 8 / Task 9 — Finalize Detection Scope & Traffic Corpus Verification** (`2026-12-20`, committed in `e81daa5`):
    - Locked in the 4 approved detection modules and 3 explicitly excluded categories (`AGENTS.md`, `ARCHITECTURE.md`, `TECHNICAL_DECISIONS.md`).
-   - Verified all 5 acquired PCAP/PCAPNG captures with `inventory.validate_pcap` — including full verification of `data/raw/cic_ids2017/Friday-WorkingHours.pcapng` (`8,839,309,056` bytes, SHA-256 exact match, `9,997,874` packets, `is_valid=True`, `capinfos_ok=True`, `tshark_ok=True`).
+   - Verified all 5 acquired PCAP/PCAPNG captures with `inventory.validate_pcap` — including `data/raw/cic_ids2017/Friday-WorkingHours.pcapng` (`8,839,309,056` bytes, SHA-256 exact match, `9,997,874` packets, `is_valid=True`, `capinfos_ok=True`, `tshark_ok=True`).
    - Verified `data/raw/dga_reference/dga_domains_sample.csv` (`294,998` bytes, `10,000` lines, `5,019 legit`, `4,981 dga`, `26` label-source pairs).
-   - Created `docs/TRAFFIC_CORPUS.md` and `data/manifests/corpus_sources.yaml`.
-   - Updated the six living handoff documents and added the post-download addendum to `DATASET_ARTIFACT_AUDIT.md`.
+   - Created `docs/TRAFFIC_CORPUS.md` and `data/manifests/corpus_sources.yaml`, and completed `DATASET_ARTIFACT_AUDIT.md` addendum.
+10. **Extraction Tool Validations — Zeek & CICFlowMeter** (`2026-12-20`, details in [`TASK_HISTORY.md`](TASK_HISTORY.md) and [`ENVIRONMENT.md`](ENVIRONMENT.md)):
+    - **Zeek `8.0.12`** validated offline on CTU Botnet 42 (`19s`, zero extraction/JSON errors, `31,736` `conn.log` and `59,381` `dns.log` records).
+    - **CICFlowMeter `0.5.0`** validated offline (`-f`, `TZ=UTC`) on CTU Normal DNS (`1,787` flows, `82` features) and CTU Botnet 42 (`20,189` flows, `82` features).
 
 ### In-Progress Tasks
-- **Review & commit of approved documentation/manifest updates:** All Task 6–9 documentation and corpus manifest changes are complete locally and awaiting user review before committing.
+- **Handoff documentation update:** Recording Zeek and CICFlowMeter validation results (awaiting user review before committing).
 
 ### Pending Tasks (Not Started)
-- **Optional full pytest suite run:** `.venv/bin/python -m pytest -v` (running `tests/test_pcap_inventory.py` and `tests/test_pcap_builder.py` together has **not yet been rerun** after `TASK-003`).
 - Optionally export `builder.py` symbols from `src/pcap/__init__.py` (only if explicitly approved).
-- **Next development stage — Offline Network Traffic Extraction:**
-  - Install and configure **Zeek** (offline `-r` mode; connection metadata and DNS event extraction for DGA; no separate TLS detection features).
-  - Install and configure **CICFlowMeter** (offline bidirectional flow extraction for DDoS and port scanning).
-  - Inspect actual extracted runtime feature schemas and basic event outputs.
+- **Offline Network Traffic Extraction implementation:**
+  - Design and build offline Zeek wrapper (consuming only `conn.log` and `dns.log`) and CICFlowMeter wrapper (enforcing `-f` and `TZ=UTC`, plus deciding a reproducible integration approach for the local `sniffer.py` patch).
+  - Reconcile `requirements.txt` with installed `cicflowmeter==0.5.0` (and its dependencies) when approved.
+  - Run extraction and inspect runtime feature schemas on the remaining acquired captures (including `CIC-IDS2017 Friday` and `CTU-Normal-20`).
 - Event normalization and feature engineering (Pandas, NumPy).
 - Detection modules (strictly the 4 approved modules: DDoS, Botnet C2 Beaconing, DGA Domain, Port Scanning) and ML model persistence (Joblib) where training features match runtime features.
 - Alert engine and SQLite alert storage.
@@ -125,10 +126,9 @@ The system must never capture live traffic, open sockets, inject/replay packets 
 ## Current Git State
 
 - **Branch:** `main` tracking `origin/main`
-- **HEAD commit:** `62305da` (`Update project handoff after PCAP builder`)
-- **Working tree:** Uncommitted approved documentation and corpus manifest updates (awaiting user review before commit):
-  - Modified: `AGENTS.md`, `docs/agent_handoff/ARCHITECTURE.md`, `docs/agent_handoff/TECHNICAL_DECISIONS.md`, `docs/agent_handoff/PROJECT_STATE.md`, `docs/agent_handoff/TASK_HISTORY.md`, `docs/agent_handoff/PROMPT_ARCHIVE.md`, `docs/agent_handoff/AGENT_RESPONSE_ARCHIVE.md`, `docs/agent_handoff/KNOWN_ISSUES.md`, `docs/agent_handoff/NEXT_AGENT_START_HERE.md`
-  - Untracked: `data/manifests/corpus_sources.yaml`, `docs/TRAFFIC_CORPUS.md`, `docs/security/DATASET_ARTIFACT_AUDIT.md`
+- **HEAD commit:** `e81daa5` (`Finalize detection architecture and traffic corpus`)
+- **Working tree:** Uncommitted handoff doc updates recording Zeek & CICFlowMeter validations (awaiting user review before commit):
+  - Modified: `docs/agent_handoff/ENVIRONMENT.md`, `docs/agent_handoff/PROJECT_STATE.md`, `docs/agent_handoff/KNOWN_ISSUES.md`, `docs/agent_handoff/TASK_HISTORY.md`, `docs/agent_handoff/TECHNICAL_DECISIONS.md`
 
 Recent commits (oldest to newest):
 
@@ -143,14 +143,14 @@ Recent commits (oldest to newest):
 | `907d83f` | `2026-12-20` | `Implement offline PCAP builder` | `src/pcap/builder.py`, `tests/test_pcap_builder.py` |
 | `1c5a53e` | `2026-12-20` | `Update project handoff after PCAP builder` | Handoff docs |
 | `62305da` | `2026-12-20` | `Update project handoff after PCAP builder` | `docs/agent_handoff/ARCHITECTURE.md` |
+| `e81daa5` | `2026-12-20` | `Finalize detection architecture and traffic corpus` | `AGENTS.md`, `data/manifests/corpus_sources.yaml`, `docs/TRAFFIC_CORPUS.md`, `docs/security/DATASET_ARTIFACT_AUDIT.md`, handoff docs |
 
 ## Current Environment Status
 
 - **Python `.venv`:** Present and isolated (`include-system-site-packages = false`), Python `3.13.5`.
-- **Dependency check:** `pip check` reported `No broken requirements found.`
 - **Wireshark CLI tools:** `tshark`, `mergecap`, `editcap`, and `capinfos` (`4.4.19`) available on `PATH`.
-- **Missing CLI tools:** `zeek` and `cicflowmeter` were not found on `PATH` during inspection (`/opt` was inaccessible in the sandbox view).
-- **Missing future Python packages:** `scikit-learn`, `joblib`, `streamlit`, `plotly` are not installed yet (not needed for Stage 1).
+- **Offline extraction tools (installed & validated):** **Zeek `8.0.12`** (`/opt/zeek/bin/zeek`) and **`cicflowmeter==0.5.0`** (`.venv`, offline `-f` with `TZ=UTC` and local `sniffer.py` patch). See [`ENVIRONMENT.md`](ENVIRONMENT.md) for details and caveats.
+- **Missing future Python packages:** `scikit-learn`, `joblib`, `streamlit`, `plotly` are not installed yet.
 
 See [`ENVIRONMENT.md`](ENVIRONMENT.md) for complete versions and details.
 
@@ -162,6 +162,8 @@ See [`ENVIRONMENT.md`](ENVIRONMENT.md) for complete versions and details.
 - **Builder tests (`TASK-003`, `2026-12-20`):**
   - Initial run: `.venv/bin/python -m pytest -v tests/test_pcap_builder.py` → `11 passed, 3 failed in 10.32s` (all 3 failures were test-assertion issues; fixed in `tests/test_pcap_builder.py`)
   - Final run: `.venv/bin/python -m pytest -v tests/test_pcap_builder.py` → `14 passed, 0 failed in 7.56s`
-- **Complete test suite status:** The **complete test suite** (running `tests/test_pcap_inventory.py` and `tests/test_pcap_builder.py` together) has **not yet been rerun** after `TASK-003`.
-- **Scope caveat:** Automated pytest suites ran against synthetic offline captures generated via Scapy's `wrpcap()` / `wrpcapng()` inside temporary directories. Additionally, `src.pcap.inventory.validate_pcap` has now been executed directly against all **5 acquired real PCAP/PCAPNG captures** (all `is_valid=True`, `capinfos_ok=True`, `tshark_ok=True`); `src/pcap/builder.py` has not yet been run against real captures.
-- **Note for next agent:** Treat prior pytest outputs as previously reported results and run the full suite (`.venv/bin/python -m pytest -v`) when resuming (see [`NEXT_AGENT_START_HERE.md`](NEXT_AGENT_START_HERE.md)).
+- **Complete test suite (`TASK-012`, `2026-12-20`):**
+  - Command: `.venv/bin/python -m pytest -v`
+  - Result: **`30 passed in 10.72s`** (0 failed, 0 skipped — `tests/test_pcap_builder.py`: 14, `tests/test_pcap_inventory.py`: 16)
+- **Scope caveat:** Automated pytest suites run against synthetic offline captures generated via Scapy's `wrpcap()` / `wrpcapng()` inside temporary directories. Additionally, `src.pcap.inventory.validate_pcap` has been executed directly against all **5 acquired real PCAP/PCAPNG captures** (all `is_valid=True`, `capinfos_ok=True`, `tshark_ok=True`); `src/pcap/builder.py` has not yet been run against real captures.
+- **Note for next agent:** Re-run `.venv/bin/python -m pytest -v` after future code changes (see [`NEXT_AGENT_START_HERE.md`](NEXT_AGENT_START_HERE.md)).

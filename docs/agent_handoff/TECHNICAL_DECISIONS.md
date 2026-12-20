@@ -71,7 +71,7 @@ This log records architectural and workflow decisions along with their source (*
 
 ### TD-13: Final Four-Module Detection Scope & Excluded Categories
 - **Source:** User Decision (`2026-12-20`)
-- **Decision:** Prototype implements **exact four** detection modules:
+- **Decision:** Prototype implements **exactly four** detection modules:
   1. DDoS Detection
   2. Botnet C2 Beaconing Detection
   3. DGA Domain Detection
@@ -91,3 +91,13 @@ This log records architectural and workflow decisions along with their source (*
 ### TD-15: Traffic Corpus Scope & Deferred Datasets
 - **Source:** User Decision (`2026-12-20`)
 - **Decision:** Use the 5 verified captures (`CIC-IDS2017 Friday`, `CTU-13 Scenario 42`, `CTU Mixed Capture 1`, `CTU Normal DNS`, `CTU-Normal-20`) plus `dga_domains_sample.csv`. **Defer `CIC-Bell-DNS-EXF-2021`** (do not download or use). Do not acquire additional datasets without explicit user approval. Preserve original captures unchanged; keep `CTU-Normal-20` on relative timestamps during future replay.
+
+### TD-16: Zeek Log Scope & Executable Resolution
+- **Source:** User Decision + Validation Observation (`2026-12-20`)
+- **Decision:** Run Zeek (`8.0.12`) strictly offline (`-r` with `LogAscii::use_json=T`), resolve the absolute executable path `/opt/zeek/bin/zeek` when `PATH` lookup is unavailable, and **consume only `conn.log` and `dns.log`**. Ignore all other Zeek-generated logs (`ssl.log`, `x509.log`, `http.log`, `files.log`, `pe.log`, etc.).
+- **Reasoning:** Default shell `PATH` lookup for `zeek` is inconsistent, and excluding extra protocol logs preserves the approved four-module detection scope (no TLS/encrypted-session features).
+
+### TD-17: CICFlowMeter Offline Execution & `TZ=UTC` Requirement
+- **Source:** User Decision + Validation Observation (`2026-12-20`)
+- **Decision:** Run `cicflowmeter==0.5.0` strictly in offline file mode (`-f`) with **`TZ=UTC`** set in the process environment. Account for the local patch in `.venv/lib/python3.13/site-packages/cicflowmeter/sniffer.py` (backup at `sniffer.py.bak`) when maintaining or reinstalling `.venv`.
+- **Reasoning:** Ensures reproducible UTC timestamps across flow CSV exports (matching UTC normalization in `inventory.py` and Zeek logs) and avoids CLI argument mismatch errors in `create_sniffer()`.

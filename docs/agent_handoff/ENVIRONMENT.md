@@ -66,9 +66,17 @@ Verified via `.venv/bin/python -m pip list` on `2026-12-20`. All packages except
 - `plotly` (visualizations)
 - Note: `sqlite3` is included in Python's standard library.
 
+### Extraction Tool Installed Inside `.venv` (Added After Initial Snapshot)
+
+- **`cicflowmeter==0.5.0`** (verified via `.venv/bin/python -m pip show cicflowmeter`; declares requirements `numpy`, `requests`, `scapy`, `scipy`).
+  - **Offline mode only:** use `-f` (file input).
+  - **Required environment variable:** run with **`TZ=UTC`** so exported flow timestamps are recorded in UTC rather than the VM local timezone.
+  - **Local patch present:** `.venv/lib/python3.13/site-packages/cicflowmeter/sniffer.py` (`9,444` bytes) fixes a CLI argument mismatch in the `create_sniffer()` call. Original backup exists at `sniffer.py.bak` (`9,399` bytes). A normal package installation does **not** automatically reproduce this patch, and reinstalling/upgrading `cicflowmeter` may overwrite it.
+  - **Manifest & reproducibility gap:** `requirements.txt` does **not** yet declare `cicflowmeter==0.5.0` (or newly required dependencies such as `scipy` and `requests`). A reproducible integration approach for the future extraction wrapper has **not yet been decided**.
+
 ## External CLI Tools
 
-Verified on `2026-12-20`:
+Verified as of `2026-12-20`:
 
 | Tool | Status | Path | Version |
 | --- | --- | --- | --- |
@@ -76,13 +84,13 @@ Verified on `2026-12-20`:
 | `mergecap` | Available | `/usr/bin/mergecap` | `4.4.19` (Wireshark) |
 | `editcap` | Available | `/usr/bin/editcap` | `4.4.19` (Wireshark) |
 | `capinfos` | Available | `/usr/bin/capinfos` | `4.4.19` (Wireshark) |
-| `zeek` | **Not found on `PATH`** | — | — |
-| `cicflowmeter` | **Not found on `PATH`** | — | — |
+| `zeek` | **Available & Validated** | `/opt/zeek/bin/zeek` | `8.0.12` |
+| `cicflowmeter` | **Available & Validated** (`.venv`) | `.venv/bin/cicflowmeter` (offline `-f` with `TZ=UTC`) | `0.5.0` |
 
-**Observation caveat:** During the sandboxed inspection on `2026-12-20`, `ls -la /opt` returned `No such file or directory`. If Zeek or CICFlowMeter are later installed under `/opt`, ensure their bin paths are checked outside the sandbox or added to `PATH`.
+**PATH & sandbox caveat:** Default non-login shell `PATH` resolution for `zeek` is inconsistent (`which zeek` returned empty); invoking the absolute path `/opt/zeek/bin/zeek` works reliably. Inside restricted sandbox views, `/opt` may be unmounted/invisible.
 
 ## Installation Commands
 
 - **Original APT / system installation commands for Wireshark CLI tools:** Not recorded in accessible conversation history (tools were already installed before the first inspection).
 - **Original `pip install` command(s) used to populate `.venv`:** Not recorded in accessible conversation history (do not invent them).
-- **Zeek and CICFlowMeter installation:** **Not yet performed**; installation commands have not been executed or verified in this environment.
+- **Zeek (`8.0.12`) and `cicflowmeter==0.5.0` installation commands:** Installed outside this documentation session; exact installation commands are not recorded here (do not invent them). Both tools are now validated offline — see [`TASK_HISTORY.md`](TASK_HISTORY.md) for results.

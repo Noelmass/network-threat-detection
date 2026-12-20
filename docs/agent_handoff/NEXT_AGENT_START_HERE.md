@@ -16,32 +16,30 @@ Do **not** skip any step or start writing code before completing steps 1–8.
    - Read `src/pcap/__init__.py`, `src/pcap/inventory.py`, `src/pcap/builder.py`, `tests/test_pcap_inventory.py`, and `tests/test_pcap_builder.py` if working on PCAP modules.
 4. **Verify the current Git status and recent history.**
    - Run `git status -sb` and `git log -n 5 --oneline`.
-   - Confirm whether the `TASK-006`–`TASK-009` documentation/corpus updates have been committed and whether any new commits were added since `62305da`.
+   - Confirm whether the `TASK-010`–`TASK-012` documentation updates have been committed and whether any new commits were added since `e81daa5`.
 5. **Verify the actual Python environment.**
    - Run `.venv/bin/python --version` (expected `Python 3.13.5`).
    - Run `.venv/bin/python -m pip list` and `.venv/bin/python -m pip check` if dependencies matter.
-   - Check tool availability (`tshark`, `mergecap`, `editcap`, `capinfos`, `zeek`, `cicflowmeter`) if relevant to your task.
+   - Note: Zeek (`8.0.12`, `/opt/zeek/bin/zeek`) and CICFlowMeter (`0.5.0`, `.venv`) are **already installed and validated** offline — see [`ENVIRONMENT.md`](ENVIRONMENT.md) (including `PATH`, `TZ=UTC`, and `sniffer.py` patch caveats).
 6. **Compare the documented state with the actual code.**
    - Do not blindly trust docs if commits, files, or tool installations changed after `2026-12-20`.
    - Flag any discrepancy to the user before editing files.
 7. **Identify the last completed tasks.**
    - Code: **TASK-003 — Offline PCAP Builder** (`IMPLEMENTED`, commit `907d83f`) — `src/pcap/builder.py` and `tests/test_pcap_builder.py`; previous code task: **TASK-002 — PCAP Inventory and Validation** (commit `f569a7c`).
-   - Corpus & Scope: **TASK-008 / TASK-009** — final 4-module detection scope locked in, 5 acquired PCAP/PCAPNG captures validated (including `CIC-IDS2017 Friday` full verification), `dga_domains_sample.csv` verified, `CTU-Normal-20` timestamp anomaly preserved, `CIC-Bell-DNS-EXF-2021` deferred, `docs/TRAFFIC_CORPUS.md` and `data/manifests/corpus_sources.yaml` created, and `docs/security/DATASET_ARTIFACT_AUDIT.md` completed with post-download addendum.
+   - Corpus & Scope: **TASK-008 / TASK-009** (committed in `e81daa5`) — final 4-module detection scope locked in, 5 acquired PCAP/PCAPNG captures validated, `dga_domains_sample.csv` verified, `CTU-Normal-20` anomaly preserved, `CIC-Bell-DNS-EXF-2021` deferred.
+   - Tool Validations: **TASK-010** — Zeek `8.0.12` validated offline on CTU Botnet 42; CICFlowMeter `0.5.0` validated offline (`-f`, `TZ=UTC`) on CTU Normal DNS and CTU Botnet 42 (see [`ENVIRONMENT.md`](ENVIRONMENT.md) and [`TASK_HISTORY.md`](TASK_HISTORY.md)).
+   - Full test suite: **TASK-012** — `.venv/bin/python -m pytest -v` passed (**`30 passed in 10.72s`**, 0 failed, 0 skipped).
 8. **Identify the next pending task.**
-   - Optional verification: run the **complete pytest suite** (`.venv/bin/python -m pytest -v`) — still pending since `TASK-003`.
-   - **Next development stage (`AGENTS.md` Section 10):** **OFFLINE NETWORK TRAFFIC EXTRACTION**:
-     - Zeek installation and offline PCAP analysis (`-r` mode; connection metadata and DNS events for DGA; do not build separate TLS detection features).
-     - CICFlowMeter installation and offline flow extraction (for DDoS and port scanning).
-     - Inspection of actual runtime feature schemas.
-   - Propose tool installation and integration interfaces and **wait for explicit user approval** before installing anything or writing extraction code.
+   - **Offline Network Traffic Extraction implementation** (extraction wrappers and pipeline integration are **still pending**):
+     - Propose interfaces for the offline Zeek wrapper (`/opt/zeek/bin/zeek` fallback, `-r` JSON mode, consume only `conn.log` and `dns.log`) and CICFlowMeter wrapper (offline `-f`, mandatory `TZ=UTC`, reproducible strategy for the local `sniffer.py` patch and `requirements.txt` gap).
+     - Inspect runtime feature schemas across remaining captures (e.g., `CIC-IDS2017 Friday`, `CTU-Normal-20`).
+   - **Wait for explicit user approval** before updating `requirements.txt` or writing extraction code.
 9. **Never assume an earlier agent's implementation is correct without testing it.**
-   - Before building on top of `src/pcap/`, run the **complete test suite**:
+   - Re-run the complete test suite before building on top of `src/pcap/`:
      ```bash
      .venv/bin/python -m pytest -v
      ```
-   - Previously reported individual runs (not yet rerun together):
-     - `tests/test_pcap_inventory.py` (`TASK-002`): `16 passed in 3.25s`
-     - `tests/test_pcap_builder.py` (`TASK-003`): initial `11 passed, 3 failed` (test assertion fixes only), final `14 passed, 0 failed in 7.56s`
+   - Latest verified run (`TASK-012`, `2026-12-20`): **`30 passed in 10.72s`** (0 failed, 0 skipped — `tests/test_pcap_builder.py`: 14, `tests/test_pcap_inventory.py`: 16).
 10. **Never redesign the architecture or expand scope without explicit approval.**
     - Implement **exactly four** approved modules only: **DDoS**, **Botnet C2 Beaconing**, **DGA Domain**, **Port Scanning**.
     - **Excluded (do not implement placeholders, models, or dashboard entries):** DNS Tunnelling, Malware Inside Encrypted Sessions, Data Exfiltration.
@@ -57,15 +55,16 @@ Do **not** skip any step or start writing code before completing steps 1–8.
 
 | Item | Value |
 | --- | --- |
-| Branch / HEAD | `main...origin/main` at `62305da` (uncommitted Task 6–9 doc/manifest updates) |
+| Branch / HEAD | `main...origin/main` at `e81daa5` (uncommitted Task 11–12 doc updates) |
 | Python | `.venv/bin/python` (`Python 3.13.5`) |
 | Installed Wireshark CLI tools | `tshark`, `mergecap`, `editcap`, `capinfos` (`4.4.19`) |
-| Missing CLI tools | `zeek`, `cicflowmeter` (and optional AV tools `clamscan`, `freshclam`, `sigtool`) |
+| Extraction tools (validated) | `zeek 8.0.12` (`/opt/zeek/bin/zeek`, CTU Botnet 42), `cicflowmeter==0.5.0` (`.venv`, offline `-f` with `TZ=UTC`, CTU Normal DNS & CTU Botnet 42; local `sniffer.py` patch, not yet in `requirements.txt`) |
+| Optional missing CLI tools | `clamscan`, `freshclam`, `sigtool` (ClamAV) |
 | Detection scope (exact) | **In:** DDoS, Botnet C2 Beaconing, DGA Domain, Port Scanning. **Out:** DNS Tunnelling, Malware Inside Encrypted Sessions, Data Exfiltration. |
 | Traffic corpus | 5 PCAP/PCAPNG captures verified (incl. `Friday-WorkingHours.pcapng`) + `dga_domains_sample.csv` verified; `CIC-Bell-DNS-EXF-2021` deferred; `CTU-Normal-20` `ANOMALOUS_EPOCH_TIMESTAMPS` preserved |
-| Last completed code task | `TASK-003` — Offline PCAP builder (`src/pcap/builder.py`, **IMPLEMENTED**; final builder run: `14 passed, 0 failed`) |
-| Complete pytest suite status | **Still pending** — run `.venv/bin/python -m pytest -v` |
-| Next development stage | **OFFLINE NETWORK TRAFFIC EXTRACTION** (Zeek + CICFlowMeter install/config, conn & DNS extraction for DGA, flow features for DDoS/port scanning, runtime schema inspection) |
+| Last completed code task | `TASK-003` — Offline PCAP builder (`src/pcap/builder.py`, **IMPLEMENTED**) |
+| Complete pytest suite status | **Verified (`TASK-012`, `2026-12-20`)** — **`30 passed in 10.72s`** (0 failed, 0 skipped) |
+| Next development task | Propose & implement offline extraction wrappers (`conn.log`/`dns.log` only for Zeek; `-f` + `TZ=UTC` and reproducible integration decision for CICFlowMeter) and inspect runtime feature schemas |
 
 ---
 
