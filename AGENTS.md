@@ -3,13 +3,11 @@
 
 ## 1. Project Objective
 
-We are developing a passive, AI-powered Network Threat Detection System.
+We are developing a passive hackathon prototype for **AI-Based Detection of Cyber Threats in Unidirectional IP Traffic**.
 
-The system analyses controlled PCAP files containing benign and simulated malicious traffic.
+The system reads saved PCAP/PCAPNG files offline using Zeek (`conn.log` and `dns.log` only), replays extracted events incrementally through four explainable rule/heuristic detectors, generates structured alerts with heuristic confidence scores and evidence, and displays live replay progress and detections in a browser-based Flask dashboard.
 
-It extracts network metadata, identifies suspicious behaviour, generates structured alerts and displays detections through a dashboard.
-
-The system is strictly passive. It does not attack, probe, scan, block or transmit traffic.
+The system is strictly passive and read-only. It has no return path and does not attack, probe, scan, block, decrypt payloads, or transmit traffic.
 
 ## 2. Development Environment
 
@@ -26,25 +24,21 @@ Available tools:
 - Mergecap
 - Editcap
 - Capinfos
-- Zeek `8.0.12` (`/opt/zeek/bin/zeek`, validated offline)
-- CICFlowMeter `0.5.0` (`.venv`, offline `-f` with `TZ=UTC`, validated offline; see `docs/agent_handoff/ENVIRONMENT.md` and `KNOWN_ISSUES.md` for local patch and `requirements.txt` status)
+- Zeek `8.0.12` (`/opt/zeek/bin/zeek`, primary offline extraction engine; consumes only `conn.log` and `dns.log`)
+- Flask `3.1.3` (`.venv`, web dashboard backend)
+- CICFlowMeter `0.5.0` (`.venv`, **no longer required** in the primary workflow; leave existing installation and local `sniffer.py` patch untouched)
 
 ## 3. Technology Architecture
 
 Primary development language: Python.
 
 Core components:
-- PCAP management and validation
-- Offline PCAP generation using Scapy
-- PCAP analysis using Zeek
-- Bidirectional flow extraction using CICFlowMeter
-- Feature engineering using Pandas and NumPy
-- Classical ML using Scikit-learn
-- Model persistence using Joblib
-- Alert storage using SQLite
-- Dashboard using Streamlit and Plotly
+- Offline PCAP analysis using Zeek (`src/ingestion/zeek_runner.py`; consumes only `conn.log` and `dns.log`)
+- Incremental chronological event replay (`src/processing/replay.py`)
+- Four rule/heuristic threat detection modules (`src/detection/`: DDoS, Botnet C2 Beaconing, DGA Domain, Port Scanning)
+- Flask web backend + HTML/CSS/vanilla JS dashboard (`src/web/`, launched via `run.py`)
 
-Do not introduce React, TypeScript, Node.js or alternative application architectures.
+Do not train custom ML models or add databases, authentication, React, TypeScript, Node.js, frontend build systems, or deployment infrastructure without explicit approval.
 
 ### Final Approved Detection Scope
 
@@ -149,14 +143,11 @@ Never claim that code or tests work unless they have actually been executed.
 
 ## 10. Current Development Stage
 
-PCAP management foundation (`src/pcap/inventory.py` and `src/pcap/builder.py`) is implemented and the initial traffic corpus is acquired and verified (see `docs/TRAFFIC_CORPUS.md` and `data/manifests/corpus_sources.yaml`).
+The restructured **Flask + Zeek Offline PCAP Replay** hackathon prototype is implemented and runnable via `.venv/bin/python run.py`:
 
-The **next technical stage** is **Offline Network Traffic Extraction**:
+- `src/ingestion/zeek_runner.py` — offline Zeek runner (`conn.log` and `dns.log` only), `SUPPORTED_EXTENSIONS`, and chronological streaming event iterator.
+- `src/detection/` — standardized `Alert` schema (`models.py`) + four rule/heuristic detectors (`ddos.py`, `beaconing.py`, `dga.py`, `port_scan.py`) + `engine.py`.
+- `src/processing/replay.py` — incremental chunked replay manager with allow-listed PCAP selection, stop support, cached-log transparency, and measured throughput.
+- `src/web/` & `run.py` — Flask backend + dark HTML/CSS/vanilla JS dashboard.
 
-1. Zeek (`8.0.12`, `/opt/zeek/bin/zeek`) installation and offline validation — completed (consume only `conn.log` and `dns.log`).
-2. CICFlowMeter (`0.5.0`, `.venv`, offline `-f` with `TZ=UTC`) installation and offline validation — completed (local `sniffer.py` patch active; not yet declared in `requirements.txt`).
-3. Extraction wrappers, pipeline integration, and runtime feature schema inspection across remaining captures — pending (not implemented yet).
-
-TLS and other unnecessary protocol extraction should not become separate detection features.
-
-Do not implement the extraction modules, replay engine, ML models, detection modules or dashboard until explicitly approved.
+The earlier standalone `src/pcap/` utility modules (`inventory.py`, `builder.py`, `__init__.py`) and their tests (`tests/test_pcap_inventory.py`, `tests/test_pcap_builder.py`) have been removed. No custom ML training, CICFlowMeter runtime dependency, database, or excluded detection categories are part of the active application.

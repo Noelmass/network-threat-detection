@@ -299,4 +299,49 @@ Chronological log of all known development tasks. Pre-conversation setup tasks a
 - **Files modified:** `AGENTS.md`, `docs/agent_handoff/ARCHITECTURE.md`, `docs/agent_handoff/NEXT_AGENT_START_HERE.md`, `docs/agent_handoff/ENVIRONMENT.md`, `docs/agent_handoff/KNOWN_ISSUES.md`, `docs/agent_handoff/PROJECT_STATE.md`, `docs/agent_handoff/TECHNICAL_DECISIONS.md`, `docs/agent_handoff/PROMPT_ARCHIVE.md`, `docs/agent_handoff/AGENT_RESPONSE_ARCHIVE.md`, `docs/agent_handoff/TASK_HISTORY.md`.
 - **Commands executed:** `git status -s`, `git log -n 3 --oneline`, `.venv/bin/python -m pytest -v`, read-only `diff -u` of `cicflowmeter/sniffer.py.bak` vs `sniffer.py`, and `git diff --check`.
 - **Test results:** `.venv/bin/python -m pytest -v` → **`30 passed in 10.72s`** (0 failed, 0 skipped — `tests/test_pcap_builder.py`: 14, `tests/test_pcap_inventory.py`: 16).
+- **Final status:** Completed and committed (`31a5e4d`).
+
+---
+
+## Task 13 — Project Restructuring & Flask PCAP Replay Dashboard Prototype
+
+- **Date:** `2026-12-20` (prompt received `2026-12-20T13:25:35+05:30`)
+- **Objective:** Restructure the project into a working hackathon web prototype for **AI-Based Detection of Cyber Threats in Unidirectional IP Traffic** using Zeek (`conn.log` and `dns.log` only), incremental chunked replay, four rule/heuristic detectors (no ML training), and a Flask + HTML/CSS/vanilla JS dashboard.
+- **Files created:**
+  - `run.py`
+  - `src/ingestion/__init__.py`, `src/ingestion/zeek_runner.py`
+  - `src/detection/__init__.py`, `src/detection/models.py`, `src/detection/ddos.py`, `src/detection/beaconing.py`, `src/detection/dga.py`, `src/detection/port_scan.py`, `src/detection/engine.py`
+  - `src/processing/__init__.py`, `src/processing/replay.py`
+  - `src/web/__init__.py`, `src/web/app.py`, `src/web/routes.py`, `src/web/templates/dashboard.html`, `src/web/static/css/style.css`, `src/web/static/js/dashboard.js`
+  - `tests/test_detectors.py`, `tests/test_zeek_runner.py`, `tests/test_web_replay.py`
+- **Files modified:** `requirements.txt` (added `Flask==3.1.3` and its 6 deps), `AGENTS.md`, `docs/agent_handoff/ARCHITECTURE.md`, `docs/agent_handoff/ENVIRONMENT.md`, `docs/agent_handoff/PROJECT_STATE.md`, `docs/agent_handoff/TASK_HISTORY.md`, `docs/agent_handoff/NEXT_AGENT_START_HERE.md`.
+- **Preserved untouched:** `src/pcap/*`, `tests/test_pcap_*.py`, `data/raw/*`, and `.venv` `cicflowmeter` local patch.
+- **Verification results:**
+  - `.venv/bin/python -m pip check` → `No broken requirements found.`
+  - `.venv/bin/python -m pytest -v` → **`42 passed in 9.66s`** (0 failed, 0 skipped).
+  - Fresh Zeek extraction smoke test via `zeek_runner.py` on `ctu_normal_dns` → `1.807s` (`1,796` conn, `3,029` dns).
+  - Real cached-log replay benchmarks (`chunk_size=250`, unthrottled):
+    - `ctu_normal_dns`: `4,825` events in `0.179s` (`26,924.5 events/sec`), `5` alerts (`DGA Domain`: `5`).
+    - `ctu_botnet42`: `91,117` events in `2.704s` (`33,700.9 events/sec`), `322` alerts (`Port Scanning`: `277`, `DGA Domain`: `28`, `Botnet C2 Beaconing`: `17`, `DDoS`: `0`).
+- **Final status:** Implemented — awaiting user review before committing.
+
+---
+
+## Task 14 — Obsolete File & Dependency Cleanup
+
+- **Date:** `2026-12-21` (prompt received `2026-12-21T19:46:59+05:30`)
+- **Objective:** Remove the superseded standalone `src/pcap/` subsystem and its dedicated tests, trim unused dependencies from `requirements.txt` without touching `.venv`, and update active docs.
+- **Code changes (minimal import decoupling):**
+  - Moved `SUPPORTED_EXTENSIONS: frozenset[str] = frozenset({".pcap", ".pcapng"})` into `src/ingestion/zeek_runner.py`.
+  - Updated `src/processing/replay.py` to import `SUPPORTED_EXTENSIONS` from `src.ingestion.zeek_runner` instead of `src.pcap.inventory`.
+- **Files deleted:** `src/pcap/__init__.py`, `src/pcap/inventory.py`, `src/pcap/builder.py` (and `src/pcap/` dir), `tests/test_pcap_inventory.py`, `tests/test_pcap_builder.py`.
+- **Dependencies removed from `requirements.txt` only (`.venv` untouched):** `numpy==2.5.5`, `pandas==3.1.2`, `python-dateutil==4.0.0`, `PyYAML==6.0.5`, `scapy==2.8.0`, `tzdata==2026.6`. Retained all `Flask==3.1.3` and `pytest==9.2.0` packages (`12` total).
+- **Documentation updated:** `AGENTS.md`, `docs/agent_handoff/ARCHITECTURE.md`, `docs/agent_handoff/ENVIRONMENT.md`, `docs/agent_handoff/PROJECT_STATE.md`, `docs/agent_handoff/NEXT_AGENT_START_HERE.md`, `docs/agent_handoff/TASK_HISTORY.md`.
+- **Preserved untouched:** `data/raw/*`, `data/processed/*` (including cached Zeek logs and flow CSVs), `.venv/` (including patched `cicflowmeter`), `src/detection/`, `src/web/`, `run.py`, active tests, and historical archives.
+- **Verification results:**
+  - `.venv/bin/python -m pytest -v` → **`12 passed in 0.46s`** (0 failed, 0 skipped).
+  - `.venv/bin/python -m pip check` → `No broken requirements found.`
+  - Flask `test_client()` verified `GET /` (`200`), `GET /api/pcaps` (`200`, 5 captures listed), `GET /api/status` (`200`), `GET /api/alerts` (`200`), all 4 threat classes, and all 6 URL rules.
+  - `grep` confirmed zero remaining `src.pcap` references in `src/`, `tests/`, or `run.py`.
+  - `git diff --check` → clean (exit `0`).
 - **Final status:** Completed — awaiting user review before committing.

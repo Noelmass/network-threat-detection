@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Passive Unidirectional IP Threat Detection — PCAP Replay Dashboard</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-brand">
+      <div class="brand-mark" aria-hidden="true"></div>
+      <div>
+        <h1>Unidirectional IP Threat Detection</h1>
+        <p class="subtitle">Passive Offline Monitoring · Zeek <code>conn.log</code> &amp; <code>dns.log</code> · Heuristic Rules</p>
+      </div>
+    </div>
+    <div class="topbar-badges">
+      <span class="pill pill-mode" title="Reads saved PCAPs offline; no live network connection">PCAP REPLAY · READ-ONLY</span>
+      <span class="pill pill-status" id="statusBadge">IDLE</span>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Replay Controls -->
+    <section class="panel controls-panel" aria-label="PCAP Replay Controls">
+      <div class="panel-header">
+        <h2>PCAP Replay Controls</h2>
+        <span class="meta-note">Offline extraction runs first if logs are not cached, then events replay incrementally.</span>
+      </div>
+
+      <div class="controls-row">
+        <label class="control-field control-grow">
+          <span>Dataset PCAP (from <code>data/raw/</code>)</span>
+          <select id="pcapSelect">
+            <option value="">Loading datasets…</option>
+          </select>
+        </label>
+
+        <label class="control-field">
+          <span>Replay Pace</span>
+          <select id="paceSelect">
+            <option value="120" selected>Demo (120 ms/chunk)</option>
+            <option value="0">Fast (Unthrottled)</option>
+          </select>
+        </label>
+
+        <div class="control-buttons">
+          <button id="startBtn" class="btn btn-primary" type="button">Start Replay</button>
+          <button id="stopBtn" class="btn btn-danger" type="button" disabled>Stop Replay</button>
+        </div>
+      </div>
+
+      <div class="progress-wrap">
+        <div class="progress-meta">
+          <span id="selectedPcapLabel">No dataset selected</span>
+          <span id="progressText">0 / 0 events (0.0%)</span>
+        </div>
+        <div class="progress-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progressBar">
+          <div class="progress-fill" id="progressFill"></div>
+        </div>
+        <div class="progress-sub" id="statusDetails">Ready. Select a PCAP and click Start Replay.</div>
+        <div class="alert-banner alert-banner-error hidden" id="errorBanner" role="alert"></div>
+        <div class="alert-banner alert-banner-info hidden" id="notesBanner"></div>
+      </div>
+    </section>
+
+    <!-- Overview KPIs -->
+    <section class="kpi-grid" aria-label="Overview Metrics">
+      <div class="kpi-card">
+        <div class="kpi-label">Processed Events</div>
+        <div class="kpi-value" id="kpiProcessed">0</div>
+        <div class="kpi-sub" id="kpiBreakdown">0 conn · 0 dns</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Total Alerts</div>
+        <div class="kpi-value" id="kpiAlerts">0</div>
+        <div class="kpi-sub">Heuristic rule detections</div>
+      </div>
+      <div class="kpi-card kpi-high">
+        <div class="kpi-label">High Severity</div>
+        <div class="kpi-value" id="kpiHigh">0</div>
+        <div class="kpi-sub">Score 75–100</div>
+      </div>
+      <div class="kpi-card kpi-medium">
+        <div class="kpi-label">Medium Severity</div>
+        <div class="kpi-value" id="kpiMedium">0</div>
+        <div class="kpi-sub">Score 50–74</div>
+      </div>
+      <div class="kpi-card kpi-low">
+        <div class="kpi-label">Low Severity</div>
+        <div class="kpi-value" id="kpiLow">0</div>
+        <div class="kpi-sub">Score 0–49</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Throughput</div>
+        <div class="kpi-value" id="kpiThroughput">0</div>
+        <div class="kpi-sub" id="kpiElapsed">events/sec · 0.00s active</div>
+      </div>
+    </section>
+
+    <!-- Detection Summary -->
+    <section class="summary-grid" aria-label="Detection Summary">
+      <div class="panel">
+        <div class="panel-header">
+          <h2>Detections by Threat Category</h2>
+          <span class="meta-note">Four approved detectors only</span>
+        </div>
+        <div id="categorySummary" class="bar-list">
+          {% for cat in threat_classes %}
+          <div class="bar-row" data-category="{{ cat }}">
+            <span class="bar-label">{{ cat }}</span>
+            <div class="bar-track"><div class="bar-fill bar-accent" style="width: 0%"></div></div>
+            <span class="bar-count">0</span>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <h2>Detections by Severity</h2>
+          <span class="meta-note">Heuristic confidence scale</span>
+        </div>
+        <div id="severitySummary" class="bar-list">
+          {% for sev in severities %}
+          <div class="bar-row" data-severity="{{ sev }}">
+            <span class="bar-label"><span class="sev-badge sev-{{ sev|lower }}">{{ sev }}</span></span>
+            <div class="bar-track"><div class="bar-fill bar-sev-{{ sev|lower }}" style="width: 0%"></div></div>
+            <span class="bar-count">0</span>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+    </section>
+
+    <!-- Alerts Table + Details -->
+    <section class="workspace-grid">
+      <div class="panel alerts-panel">
+        <div class="panel-header alerts-header">
+          <h2>Security Alerts</h2>
+          <div class="filters">
+            <select id="categoryFilter" aria-label="Filter by threat category">
+              <option value="ALL">All Categories</option>
+              {% for cat in threat_classes %}
+              <option value="{{ cat }}">{{ cat }}</option>
+              {% endfor %}
+            </select>
+            <select id="severityFilter" aria-label="Filter by severity">
+              <option value="ALL">All Severities</option>
+              {% for sev in severities %}
+              <option value="{{ sev }}">{{ sev }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table class="alerts-table">
+            <thead>
+              <tr>
+                <th>Timestamp (UTC)</th>
+                <th>Threat Category</th>
+                <th>Severity</th>
+                <th>Score</th>
+                <th>Source IP</th>
+                <th>Destination IP</th>
+                <th>Description</th>
+              </tr>
+            </thead>
+            <tbody id="alertsBody">
+              <tr class="empty-row">
+                <td colspan="7">No alerts generated yet. Start a PCAP replay to analyze traffic.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <aside class="panel details-panel" id="detailsPanel" aria-label="Alert Details">
+        <div class="panel-header">
+          <h2>Alert Details</h2>
+          <span class="meta-note" id="detailAlertId">Select an alert</span>
+        </div>
+        <div id="detailsContent" class="details-empty">
+          Click any alert row to inspect its description, rule identifier, supporting evidence, and flow metadata.
+        </div>
+      </aside>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>Strictly offline passive prototype · No return path · No live capture · No ML claims (heuristic scores are not calibrated probabilities)</span>
+  </footer>
+
+  <script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+</body>
+</html>

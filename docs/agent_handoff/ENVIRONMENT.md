@@ -36,43 +36,41 @@ source .venv/bin/activate
 Direct execution without activation:
 ```bash
 .venv/bin/python --version
-.venv/bin/python -m pytest -v tests/test_pcap_inventory.py
+.venv/bin/python -m pytest -v
 ```
 
-## Installed Python Dependencies (`.venv`)
+## Active Python Dependencies (`requirements.txt`)
 
-Verified via `.venv/bin/python -m pip list` on `2026-12-20`. All packages except `pip` itself match [`../../requirements.txt`](../../requirements.txt) exactly.
+Updated during cleanup on `2026-12-21` to include only dependencies required by the active Flask dashboard and pytest suite (`Flask==3.1.3` + 6 transitive deps; `pytest==9.2.0` + 4 transitive deps — 12 pinned packages total).
+
+Legacy packages (`numpy`, `pandas`, `python-dateutil`, `tzdata`, `PyYAML`, `scapy`, `cicflowmeter` + its deps `requests`, `scipy`, etc.) were **removed from `requirements.txt` only** where previously listed; they remain installed untouched inside `.venv` so existing local tooling (including the patched `cicflowmeter==0.5.0`) is undisturbed.
 
 | Package | Version | Role |
 | --- | --- | --- |
-| `scapy` | `2.8.0` | Offline synthetic PCAP/PCAPNG generation (`wrpcap`, `wrpcapng`) |
-| `pandas` | `3.1.2` | Dataframes / future feature engineering |
-| `numpy` | `2.5.5` | Numerical operations |
-| `PyYAML` | `6.0.5` | YAML configs / manifests |
+| `Flask` | `3.1.3` | Web dashboard backend (`src/web/`, `run.py`) |
+| `blinker`, `click`, `itsdangerous`, `Jinja2`, `MarkupSafe`, `Werkzeug` | `1.9.0`, `8.5.1`, `2.2.0`, `3.1.6`, `3.0.4`, `3.1.9` | Flask runtime dependencies |
 | `pytest` | `9.2.0` | Automated testing |
-| `pip` | `26.3.1` | Installer inside `.venv` (not listed in `requirements.txt`) |
-| `iniconfig` | `2.3.1` | Transitive dependency (`pytest`) |
-| `packaging` | `26.4` | Transitive dependency |
-| `pluggy` | `1.7.0` | Transitive dependency (`pytest`) |
-| `Pygments` | `2.21.0` | Transitive dependency (`pytest`) |
-| `python-dateutil` | `4.0.0` | Transitive dependency (`pandas`) |
-| `tzdata` | `2026.6` | Transitive dependency (`pandas`) |
+| `iniconfig`, `packaging`, `pluggy`, `Pygments` | `2.3.1`, `26.4`, `1.7.0`, `2.21.0` | pytest dependencies |
 
-### Not Yet Installed (Planned Python Dependencies)
+### Launch Command
 
-- `scikit-learn` (classical ML)
-- `joblib` (model persistence)
-- `streamlit` (dashboard)
-- `plotly` (visualizations)
-- Note: `sqlite3` is included in Python's standard library.
+`.venv/bin/python run.py` (serves `http://127.0.0.1:5000` locally on loopback only).
 
-### Extraction Tool Installed Inside `.venv` (Added After Initial Snapshot)
+### Measured Replay Throughput Benchmarks (`2026-12-20`)
 
-- **`cicflowmeter==0.5.0`** (verified via `.venv/bin/python -m pip show cicflowmeter`; declares requirements `numpy`, `requests`, `scapy`, `scipy`).
-  - **Offline mode only:** use `-f` (file input).
-  - **Required environment variable:** run with **`TZ=UTC`** so exported flow timestamps are recorded in UTC rather than the VM local timezone.
-  - **Local patch present:** `.venv/lib/python3.13/site-packages/cicflowmeter/sniffer.py` (`9,444` bytes) fixes a CLI argument mismatch in the `create_sniffer()` call. Original backup exists at `sniffer.py.bak` (`9,399` bytes). A normal package installation does **not** automatically reproduce this patch, and reinstalling/upgrading `cicflowmeter` may overwrite it.
-  - **Manifest & reproducibility gap:** `requirements.txt` does **not** yet declare `cicflowmeter==0.5.0` (or newly required dependencies such as `scipy` and `requests`). A reproducible integration approach for the future extraction wrapper has **not yet been decided**.
+Hardware reported by `tshark --version`: `AMD Ryzen 7 7435HS (with SSE4.2)`, `5889 MB` RAM, Parrot OS (`Linux 7.2.11+parrot7.1-amd64`), Python `3.13.5`.
+
+| Dataset | Mode | Events (`conn` + `dns`) | Active Processing Time | Measured Rate |
+| --- | --- | ---: | ---: | ---: |
+| `ctu_normal_dns/2015-03-24_capture1-only-dns.pcap` | Fresh Zeek extraction (`zeek_runner.py`) | `4,825` (`1,796` + `3,029`) | `1.807s` (Zeek offline extraction) | — |
+| `ctu_normal_dns/2015-03-24_capture1-only-dns.pcap` | Event replay (unthrottled, `chunk_size=250`) | `4,825` | `0.179s` | **`26,924.5 events/sec`** |
+| `ctu_botnet42/botnet-capture-20110810-neris.pcap` | Event replay (unthrottled, `chunk_size=250`) | `91,117` (`31,736` + `59,381`) | `2.704s` | **`33,700.9 events/sec`** |
+
+*Realistic prototype throughput target (event replay stage, cached Zeek logs, single-threaded Python): **≥ 15,000 events/sec** on comparable VM hardware.*
+
+### Optional / Legacy Tool (Not Required in Primary Workflow)
+
+- **`cicflowmeter==0.5.0`** (verified via `.venv/bin/python -m pip show cicflowmeter`; declares requirements `numpy`, `requests`, `scapy`, `scipy`). Left untouched in `.venv` along with its local `sniffer.py` patch (`sniffer.py.bak`), but **no longer required** by the primary Zeek-based application workflow.
 
 ## External CLI Tools
 

@@ -1,12 +1,12 @@
 # Project State
 
-**Last updated:** `2026-12-20` (recorded after commit `e81daa5` to document completed offline Zeek and CICFlowMeter tool validations; working tree holds uncommitted handoff doc updates awaiting review).
+**Last updated:** `2026-12-21` (after removing obsolete `src/pcap/` utilities, their tests, and unused entries in `requirements.txt` following the Task 13 Flask + Zeek dashboard restructure).
 
 ## Project Objective
 
-Build a **strictly passive, AI-powered Network Threat Detection System** in Python that analyzes controlled PCAP/PCAPNG files containing benign and simulated malicious traffic, extracts network metadata and bidirectional flows, detects suspicious behavior using classical machine learning, stores structured alerts in SQLite, and presents detections via a Streamlit and Plotly dashboard.
+Build a **strictly passive prototype for AI-Based Detection of Cyber Threats in Unidirectional IP Traffic** using Python, Zeek (`conn.log` and `dns.log` only), incremental event replay, four explainable rule/heuristic detectors (no custom ML training), and a Flask + HTML/CSS/vanilla JS dashboard.
 
-The system must never capture live traffic, open sockets, inject/replay packets onto networks, attack, probe, scan, or decrypt payloads.
+The system must never capture live traffic, open sockets to monitored networks, inject/replay packets onto networks, attack, probe, scan, block, or decrypt payloads.
 
 ## Final Approved Detection Scope
 
@@ -23,16 +23,10 @@ The system must never capture live traffic, open sockets, inject/replay packets 
 
 ## Current Development Stage
 
-- **Completed stage:** PCAP Management Foundation (`src/pcap/inventory.py` and `src/pcap/builder.py`) and initial **Traffic Corpus Acquisition & Verification** (5 PCAP/PCAPNG captures validated via `inventory.validate_pcap` + 1 verified DGA Domains CSV; see [`docs/TRAFFIC_CORPUS.md`](../TRAFFIC_CORPUS.md) and [`data/manifests/corpus_sources.yaml`](../../data/manifests/corpus_sources.yaml)).
-- **Next development stage (`AGENTS.md` Section 10):** **Offline Network Traffic Extraction**:
-  1. Zeek (`8.0.12`, `/opt/zeek/bin/zeek`) installation & offline validation — **Completed** (pipeline must consume only `conn.log` and `dns.log`).
-  2. CICFlowMeter (`0.5.0`, `.venv`, offline `-f` with `TZ=UTC`) installation & offline validation — **Completed** (local `sniffer.py` patch active with `.bak` backup).
-  3. Offline extraction modules, integration wrapper design, and runtime feature schema verification — **Pending (not implemented yet)**.
-- Stage 1 objectives summary:
-  1. PCAP inventory and validation — **Completed** (`src/pcap/inventory.py`, commit `f569a7c`)
-  2. Offline PCAP construction and merging (PCAP Builder) — **Completed / IMPLEMENTED** (`src/pcap/builder.py`, commit `907d83f`)
-  3. Scenario manifest generation — **Implemented (JSON build manifest in `src/pcap/builder.py`)**; corpus catalog manifest created at `data/manifests/corpus_sources.yaml`
-  4. PCAP integrity verification — **Implemented** (SHA-256 + `capinfos`/`tshark` verification in `inventory.py`, verified against all 5 acquired real captures and reused by `builder.py`)
+- **Completed stage:** Cleaned, working end-to-end **Unidirectional IP Threat Detection Dashboard Prototype** (`run.py`, `src/ingestion/`, `src/detection/`, `src/processing/`, `src/web/`).
+- **Removed obsolete subsystem (`2026-12-21`):** `src/pcap/` (`__init__.py`, `inventory.py`, `builder.py`), `tests/test_pcap_inventory.py`, and `tests/test_pcap_builder.py` (with `SUPPORTED_EXTENSIONS` moved to `src/ingestion/zeek_runner.py`).
+- **Launch command:** `.venv/bin/python run.py` → `http://127.0.0.1:5000`
+- **All tests passing:** Verified after cleanup (see **Last Known Successful Tests** below).
 
 ## Task Status Breakdown
 
@@ -87,22 +81,28 @@ The system must never capture live traffic, open sockets, inject/replay packets 
 
 ## Existing Source Files
 
-- [`src/pcap/__init__.py`](../../src/pcap/__init__.py) (19 lines) — exports `DEFAULT_TIMEOUT_SECONDS`, `SUPPORTED_EXTENSIONS`, `PcapValidationResult`, `compute_sha256`, `inventory_directory`, `validate_pcap`.
-- [`src/pcap/inventory.py`](../../src/pcap/inventory.py) (429 lines) — offline read-only PCAP/PCAPNG validation (`validate_pcap`), SHA-256 hashing (`compute_sha256`), `capinfos` metadata extraction, `tshark` read verification, and recursive directory inventory (`inventory_directory`).
-- [`src/pcap/builder.py`](../../src/pcap/builder.py) — offline PCAP/PCAPNG builder (`build_pcap`, `write_manifest`, `SourceCapture`, `SourceManifestEntry`, `BuildManifest`, `PcapBuildResult`, `PcapBuildError`) reusing `inventory.validate_pcap` with Editcap offsets, Mergecap PCAPNG merging, transactional overwrite rollback, same-filesystem staging, portable manifest paths, and `.pcapng` format validation.
+- [`run.py`](../../run.py) — single-command Flask launcher (`http://127.0.0.1:5000`).
+- [`src/ingestion/zeek_runner.py`](../../src/ingestion/zeek_runner.py) — defines `SUPPORTED_EXTENSIONS`, resolves `/opt/zeek/bin/zeek`, runs offline Zeek (`conn.log` and `dns.log` only), and streams merged chronological events.
+- [`src/processing/replay.py`](../../src/processing/replay.py) — allow-listed PCAP discovery, chunked incremental replay manager (`chunk_size=250`), stop support, throughput tracking, and pre-2000 timestamp anomaly warning.
+- [`src/detection/models.py`](../../src/detection/models.py) — standardized `Alert` schema with heuristic `confidence_score` (`0–100`) and severity mapping (`LOW`/`MEDIUM`/`HIGH`).
+- [`src/detection/ddos.py`](../../src/detection/ddos.py), [`src/detection/beaconing.py`](../../src/detection/beaconing.py), [`src/detection/dga.py`](../../src/detection/dga.py), [`src/detection/port_scan.py`](../../src/detection/port_scan.py), [`src/detection/engine.py`](../../src/detection/engine.py) — the four approved rule/heuristic detectors and router.
+- [`src/web/app.py`](../../src/web/app.py), [`src/web/routes.py`](../../src/web/routes.py), [`src/web/templates/dashboard.html`](../../src/web/templates/dashboard.html), [`src/web/static/css/style.css`](../../src/web/static/css/style.css), [`src/web/static/js/dashboard.js`](../../src/web/static/js/dashboard.js) — Flask backend and dark HTML/CSS/vanilla JS UI.
 
-*(No `src/__init__.py` exists; Python 3.13 implicit namespace package resolution is used. `src/pcap/__init__.py` was intentionally not modified during `TASK-003`.)*
+*(Package `__init__.py` files also exist in `src/ingestion/`, `src/detection/`, `src/processing/`, and `src/web/`. Obsolete `src/pcap/` modules were removed on `2026-12-21`.)*
 
 ## Existing Test Files
 
-- [`tests/test_pcap_inventory.py`](../../tests/test_pcap_inventory.py) (328 lines) — 16 pytest tests using Scapy offline `wrpcap()` / `wrpcapng()`, temporary directories, and monkeypatched subprocess failure scenarios.
-- [`tests/test_pcap_builder.py`](../../tests/test_pcap_builder.py) — 14 pytest tests covering real `editcap`/`mergecap`/`capinfos`/`tshark` integration, manifest portability, transactional rollback, overwrite protection, collision rejection, `.pcapng` validation, and mocked subprocess error/timeout cleanup.
+- [`tests/test_detectors.py`](../../tests/test_detectors.py) — 5 tests for all four detectors, alert schema, and engine routing.
+- [`tests/test_zeek_runner.py`](../../tests/test_zeek_runner.py) — 4 tests for Zeek command construction, log filtering, caching, error handling, and chronological merge.
+- [`tests/test_web_replay.py`](../../tests/test_web_replay.py) — 3 tests for path traversal rejection, incremental replay + alerts, and Flask dashboard routes/filters.
+
+*(Obsolete `tests/test_pcap_inventory.py` and `tests/test_pcap_builder.py` were removed on `2026-12-21`.)*
 
 ## Other Repository Files
 
-- [`AGENTS.md`](../../AGENTS.md) (162 lines) — project instructions, final 4-module scope, exclusions, safety rules, and Stage 2 status.
+- [`AGENTS.md`](../../AGENTS.md) — project instructions, final 4-module scope, exclusions, safety rules, and active architecture summary.
 - [`README.md`](../../README.md) (1 line) — placeholder title (`# network-threat-detection`).
-- [`requirements.txt`](../../requirements.txt) (11 lines) — pinned Python packages matching `.venv`.
+- [`requirements.txt`](../../requirements.txt) (12 lines) — minimal pinned dependencies for `Flask==3.1.3` and `pytest==9.2.0` (plus their transitive deps).
 - [`.gitignore`](../../.gitignore) (10 lines) — ignores `.venv/`, `__pycache__/`, `*.pyc`, `.env`, `data/raw/`, `data/processed/`, `data/sample_pcaps/`, `models/*.joblib`, `logs/`, `.pytest_cache/`.
 - [`docs/TRAFFIC_CORPUS.md`](../TRAFFIC_CORPUS.md) — verified corpus catalog and detection-module mapping.
 - [`docs/security/DATASET_ARTIFACT_AUDIT.md`](../security/DATASET_ARTIFACT_AUDIT.md) — static read-only security audit snapshot + dated post-download addendum for `CIC-IDS2017 Friday`.
@@ -126,9 +126,8 @@ The system must never capture live traffic, open sockets, inject/replay packets 
 ## Current Git State
 
 - **Branch:** `main` tracking `origin/main`
-- **HEAD commit:** `e81daa5` (`Finalize detection architecture and traffic corpus`)
-- **Working tree:** Uncommitted handoff doc updates recording Zeek & CICFlowMeter validations (awaiting user review before commit):
-  - Modified: `docs/agent_handoff/ENVIRONMENT.md`, `docs/agent_handoff/PROJECT_STATE.md`, `docs/agent_handoff/KNOWN_ISSUES.md`, `docs/agent_handoff/TASK_HISTORY.md`, `docs/agent_handoff/TECHNICAL_DECISIONS.md`
+- **HEAD commit:** `31a5e4d` (`docs: reconcile extraction tooling and validation`)
+- **Working tree:** Uncommitted Task 13 prototype implementation and Task 14 obsolete-file cleanup (awaiting user review before commit).
 
 Recent commits (oldest to newest):
 
@@ -162,8 +161,12 @@ See [`ENVIRONMENT.md`](ENVIRONMENT.md) for complete versions and details.
 - **Builder tests (`TASK-003`, `2026-12-20`):**
   - Initial run: `.venv/bin/python -m pytest -v tests/test_pcap_builder.py` → `11 passed, 3 failed in 10.32s` (all 3 failures were test-assertion issues; fixed in `tests/test_pcap_builder.py`)
   - Final run: `.venv/bin/python -m pytest -v tests/test_pcap_builder.py` → `14 passed, 0 failed in 7.56s`
-- **Complete test suite (`TASK-012`, `2026-12-20`):**
+- **Complete test suite (Post-Cleanup, `2026-12-21`):**
   - Command: `.venv/bin/python -m pytest -v`
-  - Result: **`30 passed in 10.72s`** (0 failed, 0 skipped — `tests/test_pcap_builder.py`: 14, `tests/test_pcap_inventory.py`: 16)
+  - Result: **`12 passed in 0.46s`** (0 failed, 0 skipped — `test_detectors.py`: 5, `test_web_replay.py`: 3, `test_zeek_runner.py`: 4; obsolete `test_pcap_inventory.py` [16] and `test_pcap_builder.py` [14] removed)
+- **Previous full run (Pre-Cleanup, `TASK-013`, `2026-12-20`):** `42 passed in 9.66s` (included removed `src/pcap/` tests).
+- **Measured real-dataset replay benchmarks (`2026-12-20`, unthrottled `chunk_size=250`):**
+  - `ctu_normal_dns`: `4,825` events in `0.179s` (**`26,924.5 events/sec`**), `5` alerts (DGA Domain heuristic flags); fresh Zeek extraction via `zeek_runner.py` succeeded in `1.807s`.
+  - `ctu_botnet42`: `91,117` events in `2.704s` (**`33,700.9 events/sec`**), `322` alerts (`Port Scanning`: `277`, `DGA Domain`: `28`, `Botnet C2 Beaconing`: `17`, `DDoS`: `0`).
 - **Scope caveat:** Automated pytest suites run against synthetic offline captures generated via Scapy's `wrpcap()` / `wrpcapng()` inside temporary directories. Additionally, `src.pcap.inventory.validate_pcap` has been executed directly against all **5 acquired real PCAP/PCAPNG captures** (all `is_valid=True`, `capinfos_ok=True`, `tshark_ok=True`); `src/pcap/builder.py` has not yet been run against real captures.
 - **Note for next agent:** Re-run `.venv/bin/python -m pytest -v` after future code changes (see [`NEXT_AGENT_START_HERE.md`](NEXT_AGENT_START_HERE.md)).
