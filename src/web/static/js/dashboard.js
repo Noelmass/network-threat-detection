@@ -150,7 +150,7 @@
     progressText.textContent = `${formatNumber(status.processed_events)} / ${formatNumber(status.total_events)} events (${pct.toFixed(1)}%)`;
 
     if (st === "extracting") {
-      statusDetails.textContent = "Running offline Zeek extraction (conn.log / dns.log) before incremental replay…";
+      statusDetails.textContent = "Running offline Zeek extraction (conn/dns/ssl/quic) before incremental replay…";
     } else if (st === "replaying") {
       statusDetails.textContent = `Replaying events incrementally (${status.extraction_mode === "cached_zeek_logs" ? "cached Zeek logs" : "fresh Zeek extraction"}) · ${formatNumber(status.events_per_second)} events/sec`;
     } else if (st === "completed") {
@@ -168,7 +168,7 @@
     showNotes(status.notes);
 
     kpiProcessed.textContent = formatNumber(status.processed_events);
-    kpiBreakdown.textContent = `${formatNumber(status.conn_events)} conn · ${formatNumber(status.dns_events)} dns`;
+    kpiBreakdown.textContent = `${formatNumber(status.conn_events)} conn · ${formatNumber(status.dns_events)} dns · ${formatNumber(status.ssl_events)} ssl · ${formatNumber(status.quic_events)} quic`;
     kpiAlerts.textContent = formatNumber(status.total_alerts);
 
     const sev = status.severity_counts || {};
@@ -206,6 +206,75 @@
       })
       .join("");
 
+    const meta = alert.metadata || {};
+    let categoryHighlight = "";
+    if (alert.threat_class === "Encrypted Session Anomaly") {
+      const fpText = meta.fingerprints_available
+        ? ["ja3", "ja3s", "ja4", "ja4s"].filter((k) => meta[k]).map((k) => `${k}: ${meta[k]}`).join(" · ")
+        : "Not emitted by current Zeek installation";
+      categoryHighlight = `
+      <div class="detail-section">
+        <div class="detail-label">Encrypted Session Metadata (No Payload Decryption)</div>
+        <div class="detail-grid">
+          <div>
+            <div class="detail-label">Protocol / Version</div>
+            <div class="detail-mono">${escapeText(meta.protocol || "—")} / ${escapeText(meta.version || "—")}</div>
+          </div>
+          <div>
+            <div class="detail-label">Cipher / ALPN</div>
+            <div class="detail-mono">${escapeText(meta.cipher || meta.client_protocol || "—")}</div>
+          </div>
+          <div>
+            <div class="detail-label">SNI (server_name)</div>
+            <div class="detail-mono">${escapeText(meta.server_name || "absent (not flagged alone)")}</div>
+          </div>
+          <div>
+            <div class="detail-label">Curve / History</div>
+            <div class="detail-mono">${escapeText(meta.curve || meta.ssl_history || meta.history || "—")}</div>
+          </div>
+          <div style="grid-column: span 2;">
+            <div class="detail-label">Fingerprints (JA3 / JA3S / JA4 / JA4S)</div>
+            <div class="detail-mono">${escapeText(fpText)}</div>
+          </div>
+        </div>
+        <div class="meta-note" style="margin-top: 0.35rem;">Indicator only — does not confirm malware.</div>
+      </div>`;
+    } else if (alert.threat_class === "Data Exfiltration Anomaly") {
+      const origDisp = meta.orig_bytes_observed != null ? `${formatNumber(meta.orig_bytes_observed)} bytes` : "unknown";
+      const respDisp = meta.resp_bytes_observed != null ? `${formatNumber(meta.resp_bytes_observed)} bytes` : "unknown";
+      const ratioDisp = meta.byte_ratio != null ? `${meta.byte_ratio}:1` : `unknown (${meta.ratio_status || "unobservable"})`;
+      categoryHighlight = `
+      <div class="detail-section">
+        <div class="detail-label">Transfer Volume &amp; Direction Summary</div>
+        <div class="detail-grid">
+          <div>
+            <div class="detail-label">Observed Orig Bytes</div>
+            <div class="detail-mono">${escapeText(origDisp)}</div>
+          </div>
+          <div>
+            <div class="detail-label">Observed Resp Bytes</div>
+            <div class="detail-mono">${escapeText(respDisp)}</div>
+          </div>
+          <div>
+            <div class="detail-label">Byte Ratio (orig/resp)</div>
+            <div class="detail-mono">${escapeText(ratioDisp)}</div>
+          </div>
+          <div>
+            <div class="detail-label">Direction Classification</div>
+            <div class="detail-mono">${escapeText(meta.direction_classification || "unknown")} (${escapeText(meta.direction_basis || "none")})</div>
+          </div>
+          <div>
+            <div class="detail-label">Window</div>
+            <div class="detail-mono">${escapeText(meta.window_seconds || "—")}s</div>
+          </div>
+          <div>
+            <div class="detail-label">Flows in Window</div>
+            <div class="detail-mono">${escapeText(formatNumber(meta.flow_count))} (${escapeText(formatNumber(meta.high_volume_flow_count))} high-vol)</div>
+          </div>
+        </div>
+      </div>`;
+    }
+
     const sevClass = `sev-${String(alert.severity || "low").toLowerCase()}`;
     detailsContent.innerHTML = `
       <div class="detail-section">
@@ -220,6 +289,7 @@
         <div class="detail-label">Description</div>
         <div>${escapeText(alert.description)}</div>
       </div>
+      ${categoryHighlight}
       <div class="detail-section detail-grid">
         <div>
           <div class="detail-label">Source IP</div>

@@ -5,7 +5,7 @@
 
 We are developing a passive hackathon prototype for **AI-Based Detection of Cyber Threats in Unidirectional IP Traffic**.
 
-The system reads saved PCAP/PCAPNG files offline using Zeek (`conn.log` and `dns.log` only), replays extracted events incrementally through four explainable rule/heuristic detectors, generates structured alerts with heuristic confidence scores and evidence, and displays live replay progress and detections in a browser-based Flask dashboard.
+The system reads saved PCAP/PCAPNG files offline using Zeek (`conn.log`, `dns.log`, `ssl.log`, and `quic.log` only), replays extracted events incrementally through six explainable rule/heuristic detectors, generates structured alerts with heuristic confidence scores and evidence, and displays live replay progress and detections in a browser-based Flask dashboard.
 
 The system is strictly passive and read-only. It has no return path and does not attack, probe, scan, block, decrypt payloads, or transmit traffic.
 
@@ -33,27 +33,27 @@ Available tools:
 Primary development language: Python.
 
 Core components:
-- Offline PCAP analysis using Zeek (`src/ingestion/zeek_runner.py`; consumes only `conn.log` and `dns.log`)
+- Offline PCAP analysis using Zeek (`src/ingestion/zeek_runner.py`; consumes only `conn.log`, `dns.log`, `ssl.log`, and `quic.log`)
 - Incremental chronological event replay (`src/processing/replay.py`)
-- Four rule/heuristic threat detection modules (`src/detection/`: DDoS, Botnet C2 Beaconing, DGA Domain, Port Scanning)
+- Six rule/heuristic threat detection modules (`src/detection/`: DDoS, Botnet C2 Beaconing, DGA Domain, Port Scanning, Encrypted Session Anomaly, Data Exfiltration Anomaly)
 - Flask web backend + HTML/CSS/vanilla JS dashboard (`src/web/`, launched via `run.py`)
 
 Do not train custom ML models or add databases, authentication, React, TypeScript, Node.js, frontend build systems, or deployment infrastructure without explicit approval.
 
 ### Final Approved Detection Scope
 
-The prototype implements **exactly four** detection modules:
+The prototype implements **six** approved detection modules:
 
 1. **DDoS Detection**
 2. **Botnet C2 Beaconing Detection**
 3. **DGA Domain Detection**
 4. **Port Scanning Detection**
+5. **Encrypted Session Anomaly Detection** (metadata-based TLS/QUIC analysis only; no payload decryption; does not confirm malware)
+6. **Data Exfiltration Anomaly Detection** (flow-volume asymmetry on `conn.log`; missing reverse-direction bytes are treated as unknown, and outbound direction is never assumed without `local_orig`/`local_resp` or configured internal CIDRs)
 
-The following categories are **completely OUT OF SCOPE**:
+The following category remains **OUT OF SCOPE**:
 
 1. **DNS Tunnelling**
-2. **Malware Inside Encrypted Sessions**
-3. **Data Exfiltration**
 
 Do not implement excluded categories, placeholder modules, experimental detectors, ML models, or dashboard entries for them, and do not reintroduce them silently.
 
@@ -145,8 +145,8 @@ Never claim that code or tests work unless they have actually been executed.
 
 The restructured **Flask + Zeek Offline PCAP Replay** hackathon prototype is implemented and runnable via `.venv/bin/python run.py`:
 
-- `src/ingestion/zeek_runner.py` — offline Zeek runner (`conn.log` and `dns.log` only), `SUPPORTED_EXTENSIONS`, and chronological streaming event iterator.
-- `src/detection/` — standardized `Alert` schema (`models.py`) + four rule/heuristic detectors (`ddos.py`, `beaconing.py`, `dga.py`, `port_scan.py`) + `engine.py`.
+- `src/ingestion/zeek_runner.py` — offline Zeek runner (`conn.log`, `dns.log`, `ssl.log`, and `quic.log` only), `SUPPORTED_EXTENSIONS`, and chronological streaming event iterator.
+- `src/detection/` — standardized `Alert` schema (`models.py`) + six rule/heuristic detectors (`ddos.py`, `beaconing.py`, `dga.py`, `port_scan.py`, `encrypted_session.py`, `exfiltration.py`) + `engine.py`.
 - `src/processing/replay.py` — incremental chunked replay manager with allow-listed PCAP selection, stop support, cached-log transparency, and measured throughput.
 - `src/web/` & `run.py` — Flask backend + dark HTML/CSS/vanilla JS dashboard.
 

@@ -20,24 +20,25 @@ Do **not** skip any step or start writing code before completing steps 1–8.
 5. **Verify the actual Python environment.**
    - Run `.venv/bin/python --version` (expected `Python 3.13.5`).
    - Run `.venv/bin/python -m pip check` if dependencies matter.
-   - Note: Active runtime uses **Zeek `8.0.12`** (`/opt/zeek/bin/zeek`, `conn.log`/`dns.log` only) and **`Flask==3.1.3`** (`.venv`, declared in `requirements.txt`). `cicflowmeter==0.5.0` remains installed with its local patch in `.venv` untouched, but is no longer required by the application.
+   - Note: Active runtime uses **Zeek `8.0.12`** (`/opt/zeek/bin/zeek`, `conn.log`/`dns.log`/`ssl.log`/`quic.log` only) and **`Flask==3.1.3`** (`.venv`, declared in `requirements.txt`). Current WSL2 environment runs `Python 3.14.10`.
 6. **Compare the documented state with the actual code.**
    - Do not blindly trust docs if commits, files, or tool installations changed after `2026-12-21`.
    - Flag any discrepancy to the user before editing files.
 7. **Identify the last completed tasks.**
-   - **TASK-013** — Restructured Flask + Zeek offline PCAP replay dashboard prototype (`run.py`, `src/ingestion/`, `src/detection/`, `src/processing/`, `src/web/`, `tests/test_detectors.py`, `tests/test_zeek_runner.py`, `tests/test_web_replay.py`).
-   - **TASK-014** — Cleanup of obsolete `src/pcap/` modules (`__init__.py`, `inventory.py`, `builder.py`), their dedicated tests (`test_pcap_inventory.py`, `test_pcap_builder.py`), and unused entries in `requirements.txt`; `SUPPORTED_EXTENSIONS` moved into `src/ingestion/zeek_runner.py`.
+   - **TASK-013** — Restructured Flask + Zeek offline PCAP replay dashboard prototype.
+   - **TASK-014** — Cleanup of obsolete `src/pcap/` modules, dedicated tests, and unused entries in `requirements.txt`.
+   - **TASK-015** — Added `Encrypted Session Anomaly` (`src/detection/encrypted_session.py`) and `Data Exfiltration Anomaly` (`src/detection/exfiltration.py`), extended `zeek_runner.py` and `replay.py` for `ssl.log`/`quic.log`, updated dashboard evidence panels, and added unit tests.
 8. **Identify what comes next.**
-   - Prototype is runnable via `.venv/bin/python run.py` (`http://127.0.0.1:5000`). Ask the user what refinement, demo prep, or test adjustment to approve next.
+   - Prototype is runnable via `.venv/bin/python run.py` (`http://127.0.0.1:5000`) with six explainable detectors. Ask the user what refinement, demo prep, or review changes to approve next.
 9. **Never assume an earlier agent's implementation is correct without testing it.**
    - Re-run the active test suite before making changes:
      ```bash
      .venv/bin/python -m pytest -v
      ```
-   - Latest expected result after `TASK-014`: **`12 passed`** (`test_detectors.py`: 5, `test_zeek_runner.py`: 4, `test_web_replay.py`: 3).
+   - Latest expected result after `TASK-015`: **`21 passed`** (`test_detectors.py`: 5, `test_encrypted_session.py`: 5, `test_exfiltration.py`: 4, `test_web_replay.py`: 3, `test_zeek_runner.py`: 4).
 10. **Never redesign the architecture or expand scope without explicit approval.**
-    - Implement **exactly four** approved modules only: **DDoS**, **Botnet C2 Beaconing**, **DGA Domain**, **Port Scanning** (rule/heuristic only, no custom ML training).
-    - **Excluded (do not implement placeholders, models, or dashboard entries):** DNS Tunnelling, Malware Inside Encrypted Sessions, Data Exfiltration.
+    - Implement **six** approved modules only: **DDoS**, **Botnet C2 Beaconing**, **DGA Domain**, **Port Scanning**, **Encrypted Session Anomaly** (metadata only; no decryption; not confirmed malware), **Data Exfiltration Anomaly** (missing reverse bytes treated as unknown; direction not assumed).
+    - **Excluded (do not implement placeholders, models, or dashboard entries):** DNS Tunnelling.
     - **Deferred:** `CIC-Bell-DNS-EXF-2021` (do not download or use). Do not acquire further datasets without explicit user approval.
     - Keep `CTU-Normal-20` unchanged and use **relative timestamps** during offline replay.
     - Do not introduce React, TypeScript, Node.js, databases, or authentication without approval.
@@ -55,9 +56,9 @@ Do **not** skip any step or start writing code before completing steps 1–8.
 | Installed Wireshark CLI tools | `tshark`, `mergecap`, `editcap`, `capinfos` (`4.4.19`) |
 | Active runtime tools | `zeek 8.0.12` (`/opt/zeek/bin/zeek`, `conn.log`/`dns.log` only), `Flask 3.1.3` (`.venv`, declared in `requirements.txt`) |
 | Optional / legacy tool | `cicflowmeter==0.5.0` (`.venv`, patched — **no longer required** in primary workflow) |
-| Detection scope (exact) | **In:** DDoS, Botnet C2 Beaconing, DGA Domain, Port Scanning (rule/heuristic only, no ML training). **Out:** DNS Tunnelling, Malware Inside Encrypted Sessions, Data Exfiltration. |
-| Last completed code task | `TASK-014` — Cleanup of obsolete `src/pcap/` modules, their tests, and unused `requirements.txt` entries |
-| Complete pytest suite status | Verified after cleanup (see `PROJECT_STATE.md` / `TASK_HISTORY.md`) — 12 active tests |
+| Detection scope (exact) | **In:** DDoS, Botnet C2 Beaconing, DGA Domain, Port Scanning, Encrypted Session Anomaly, Data Exfiltration Anomaly (rule/heuristic only, no ML training). **Out:** DNS Tunnelling. |
+| Last completed code task | `TASK-015` — Added `Encrypted Session Anomaly` and `Data Exfiltration Anomaly` metadata-based detectors |
+| Complete pytest suite status | **`21 passed`** (verified on Kali WSL2 / Python `3.14.10`) |
 | Run command | `.venv/bin/python run.py` → `http://127.0.0.1:5000` |
 
 ---

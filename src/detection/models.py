@@ -12,6 +12,8 @@ VALID_THREAT_CLASSES: tuple[str, ...] = (
     "Botnet C2 Beaconing",
     "DGA Domain",
     "Port Scanning",
+    "Encrypted Session Anomaly",
+    "Data Exfiltration Anomaly",
 )
 
 VALID_SEVERITIES: tuple[str, ...] = ("LOW", "MEDIUM", "HIGH")

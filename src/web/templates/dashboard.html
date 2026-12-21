@@ -12,7 +12,7 @@
       <div class="brand-mark" aria-hidden="true"></div>
       <div>
         <h1>Unidirectional IP Threat Detection</h1>
-        <p class="subtitle">Passive Offline Monitoring · Zeek <code>conn.log</code> &amp; <code>dns.log</code> · Heuristic Rules</p>
+        <p class="subtitle">Passive Offline Monitoring · Zeek <code>conn</code>, <code>dns</code>, <code>ssl</code> &amp; <code>quic</code> · Heuristic Rules</p>
       </div>
     </div>
     <div class="topbar-badges">
@@ -70,7 +70,7 @@
       <div class="kpi-card">
         <div class="kpi-label">Processed Events</div>
         <div class="kpi-value" id="kpiProcessed">0</div>
-        <div class="kpi-sub" id="kpiBreakdown">0 conn · 0 dns</div>
+        <div class="kpi-sub" id="kpiBreakdown">0 conn · 0 dns · 0 ssl · 0 quic</div>
       </div>
       <div class="kpi-card">
         <div class="kpi-label">Total Alerts</div>
@@ -104,7 +104,7 @@
       <div class="panel">
         <div class="panel-header">
           <h2>Detections by Threat Category</h2>
-          <span class="meta-note">Four approved detectors only</span>
+          <span class="meta-note">Six approved detectors</span>
         </div>
         <div id="categorySummary" class="bar-list">
           {% for cat in threat_classes %}

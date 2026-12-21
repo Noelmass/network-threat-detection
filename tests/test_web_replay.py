@@ -48,6 +48,9 @@ def _seed_sample_dataset(tmp_path: Path, rel_name: str = "demo/sample.pcap") -> 
     ]
     (cache_dir / "conn.log").write_text("\n".join(conn_lines) + "\n", encoding="utf-8")
     (cache_dir / "dns.log").write_text("\n".join(dns_lines) + "\n", encoding="utf-8")
+    from src.ingestion.zeek_runner import write_cache_manifest
+
+    write_cache_manifest(cache_dir, pcap_path=pcap_path)
     return raw_dir, zeek_root, rel_name
 
 
@@ -76,9 +79,13 @@ def test_replay_manager_processes_cached_logs_and_reports_alerts(tmp_path: Path)
     assert status["processed_events"] == 21
     assert status["conn_events"] == 20
     assert status["dns_events"] == 1
+    assert status["ssl_events"] == 0
+    assert status["quic_events"] == 0
+    assert status["encrypted_metadata_available"] is False
     assert status["events_per_second"] > 0
     assert status["total_alerts"] >= 2
     assert any("1970" in note for note in status["notes"])
+    assert any("no tls" in note.lower() for note in status["notes"])
 
     dga_alerts = manager.get_alerts(threat_class="DGA Domain")
     assert len(dga_alerts) == 1

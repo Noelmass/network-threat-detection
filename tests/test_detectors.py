@@ -185,13 +185,15 @@ def test_port_scan_detector_flags_vertical_and_horizontal_scans() -> None:
     assert h_alerts[0].metadata["scan_type"] == "horizontal host"
 
 
-def test_detection_engine_routes_only_four_approved_classes() -> None:
+def test_detection_engine_routes_six_approved_classes() -> None:
     engine = DetectionEngine()
     assert VALID_THREAT_CLASSES == (
         "DDoS",
         "Botnet C2 Beaconing",
         "DGA Domain",
         "Port Scanning",
+        "Encrypted Session Anomaly",
+        "Data Exfiltration Anomaly",
     )
     alerts = engine.process_event(
         ZeekEvent(
@@ -208,5 +210,22 @@ def test_detection_engine_routes_only_four_approved_classes() -> None:
     )
     assert len(alerts) == 1
     assert alerts[0].threat_class == "DGA Domain"
-    # Unknown/ignored event types (e.g., ssl) must produce no alerts.
-    assert engine.process_event(ZeekEvent("ssl", 1700000001.0, {})) == []
+    # SSL events route to EncryptedSessionDetector.
+    ssl_alerts = engine.process_event(
+        ZeekEvent(
+            event_type="ssl",
+            timestamp=1700000001.0,
+            record={
+                "uid": "Css1",
+                "id.orig_h": "10.0.0.1",
+                "id.resp_h": "198.51.100.5",
+                "id.resp_p": 443,
+                "version": "TLSv10",
+                "cipher": "TLS_RSA_WITH_RC4_128_MD5",
+            },
+        )
+    )
+    assert len(ssl_alerts) == 1
+    assert ssl_alerts[0].threat_class == "Encrypted Session Anomaly"
+    # Unknown/ignored event types (e.g., http) must produce no alerts.
+    assert engine.process_event(ZeekEvent("http", 1700000002.0, {})) == []

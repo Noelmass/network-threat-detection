@@ -11,9 +11,12 @@ import pytest
 
 from src.ingestion import zeek_runner
 from src.ingestion.zeek_runner import (
+    CACHE_MANIFEST_NAME,
     ZeekExtractionError,
+    is_cache_complete,
     iter_zeek_events,
     run_zeek_offline,
+    write_cache_manifest,
 )
 
 
@@ -57,8 +60,9 @@ def test_run_zeek_offline_command_and_ignores_extra_logs(
     def create_logs() -> None:
         (out_dir / "conn.log").write_text('{"ts": 10.0, "uid": "C1"}\n', encoding="utf-8")
         (out_dir / "dns.log").write_text('{"ts": 11.0, "uid": "D1", "query": "example.com"}\n', encoding="utf-8")
-        # Extra log must be ignored by the returned bundle.
-        (out_dir / "ssl.log").write_text('{"ts": 12.0, "uid": "S1"}\n', encoding="utf-8")
+        (out_dir / "ssl.log").write_text('{"ts": 12.0, "uid": "S1", "version": "TLSv13"}\n', encoding="utf-8")
+        # Unrelated log must still be ignored by the returned bundle.
+        (out_dir / "http.log").write_text('{"ts": 13.0, "uid": "H1"}\n', encoding="utf-8")
 
     def fake_popen(command: list[str], **kwargs: Any) -> _FakePopen:
         observed["command"] = command
@@ -74,21 +78,94 @@ def test_run_zeek_offline_command_and_ignores_extra_logs(
     assert Path(observed["kwargs"]["cwd"]) == out_dir.resolve()
     assert bundle.conn_log == (out_dir / "conn.log").resolve()
     assert bundle.dns_log == (out_dir / "dns.log").resolve()
+    assert bundle.ssl_log == (out_dir / "ssl.log").resolve()
+    assert bundle.quic_log is None
     assert bundle.reused_existing is False
 
 
-def test_run_zeek_offline_reuses_existing_logs(tmp_path: Path) -> None:
+def test_run_zeek_offline_reuses_complete_cache_including_absent_optional_logs(tmp_path: Path) -> None:
     pcap = tmp_path / "sample.pcap"
     pcap.write_bytes(b"fake")
     out_dir = tmp_path / "cached"
     out_dir.mkdir()
     (out_dir / "conn.log").write_text('{"ts": 1.0}\n', encoding="utf-8")
+    write_cache_manifest(out_dir, pcap_path=pcap)
 
     bundle = run_zeek_offline(pcap, out_dir, zeek_bin="/nonexistent/zeek", reuse_existing=True)
 
     assert bundle.reused_existing is True
     assert bundle.conn_log == (out_dir / "conn.log").resolve()
     assert bundle.dns_log is None
+    assert bundle.ssl_log is None
+    assert bundle.quic_log is None
+    assert is_cache_complete(out_dir, pcap_path=pcap) is True
+
+
+def test_legacy_unmarked_cache_triggers_reextraction_and_writes_manifest(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    pcap = tmp_path / "tls_capture.pcap"
+    pcap.write_bytes(b"fake-tls-pcap")
+    out_dir = tmp_path / "legacy"
+    out_dir.mkdir()
+    # Legacy cache containing only conn.log and dns.log with no manifest marker.
+    (out_dir / "conn.log").write_text('{"ts": 1.0}\n', encoding="utf-8")
+    (out_dir / "dns.log").write_text('{"ts": 2.0}\n', encoding="utf-8")
+    assert is_cache_complete(out_dir, pcap_path=pcap) is False
+
+    fake_zeek = tmp_path / "zeek"
+    fake_zeek.write_text("#!/bin/sh\n", encoding="utf-8")
+    runs = 0
+
+    def create_logs() -> None:
+        (out_dir / "ssl.log").write_text('{"ts": 3.0, "version": "TLSv10"}\n', encoding="utf-8")
+
+    def fake_popen(command: list[str], **kwargs: Any) -> _FakePopen:
+        nonlocal runs
+        runs += 1
+        return _FakePopen(returncode=0, on_run=create_logs)
+
+    monkeypatch.setattr(zeek_runner.subprocess, "Popen", fake_popen)
+
+    # First run must re-extract and write the completeness marker.
+    bundle = run_zeek_offline(pcap, out_dir, zeek_bin=str(fake_zeek), reuse_existing=True)
+    assert runs == 1
+    assert bundle.reused_existing is False
+    assert bundle.ssl_log == (out_dir / "ssl.log").resolve()
+    assert (out_dir / CACHE_MANIFEST_NAME).is_file()
+
+    # Subsequent run must reuse without invoking Zeek again.
+    bundle2 = run_zeek_offline(pcap, out_dir, zeek_bin=str(fake_zeek), reuse_existing=True)
+    assert runs == 1
+    assert bundle2.reused_existing is True
+    assert bundle2.ssl_log == (out_dir / "ssl.log").resolve()
+
+    # Deleting a log recorded in present_logs invalidates cache completeness.
+    (out_dir / "ssl.log").unlink()
+    assert is_cache_complete(out_dir, pcap_path=pcap) is False
+
+
+def test_old_two_log_manifest_triggers_reextraction(tmp_path: Path) -> None:
+    pcap = tmp_path / "old.pcap"
+    pcap.write_bytes(b"fake")
+    out_dir = tmp_path / "old_manifest"
+    out_dir.mkdir()
+    (out_dir / "conn.log").write_text('{"ts": 1.0}\n', encoding="utf-8")
+    (out_dir / "dns.log").write_text('{"ts": 2.0}\n', encoding="utf-8")
+    (out_dir / CACHE_MANIFEST_NAME).write_text(
+        json.dumps(
+            {
+                "schema_version": 1,
+                "allowed_logs": ["conn.log", "dns.log"],
+                "present_logs": ["conn.log", "dns.log"],
+                "absent_logs": [],
+                "pcap_size_bytes": pcap.stat().st_size,
+            }
+        ),
+        encoding="utf-8",
+    )
+    assert is_cache_complete(out_dir, pcap_path=pcap) is False
 
 
 def test_run_zeek_offline_errors_and_validation(
@@ -126,6 +203,8 @@ def test_run_zeek_offline_errors_and_validation(
 def test_iter_zeek_events_merges_in_timestamp_order(tmp_path: Path) -> None:
     conn = tmp_path / "conn.log"
     dns = tmp_path / "dns.log"
+    ssl = tmp_path / "ssl.log"
+    quic = tmp_path / "quic.log"
     conn.write_text(
         json.dumps({"ts": 100.0, "uid": "C1"}) + "\n"
         + "not-json\n"
@@ -136,10 +215,20 @@ def test_iter_zeek_events_merges_in_timestamp_order(tmp_path: Path) -> None:
         json.dumps({"ts": 102.0, "uid": "D1", "query": "example.com"}) + "\n",
         encoding="utf-8",
     )
+    ssl.write_text(
+        json.dumps({"ts": 101.0, "uid": "S1", "version": "TLSv10"}) + "\n",
+        encoding="utf-8",
+    )
+    quic.write_text(
+        json.dumps({"ts": 103.5, "uid": "Q1", "version": "1"}) + "\n",
+        encoding="utf-8",
+    )
 
-    events = list(iter_zeek_events(conn, dns))
+    events = list(iter_zeek_events(conn, dns, ssl_log=ssl, quic_log=quic))
     assert [(e.event_type, e.timestamp) for e in events] == [
         ("conn", 100.0),
+        ("ssl", 101.0),
         ("dns", 102.0),
+        ("quic", 103.5),
         ("conn", 105.0),
     ]

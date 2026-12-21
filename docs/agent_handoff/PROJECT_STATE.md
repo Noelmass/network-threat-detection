@@ -1,6 +1,6 @@
 # Project State
 
-**Last updated:** `2026-12-21` (after removing obsolete `src/pcap/` utilities, their tests, and unused entries in `requirements.txt` following the Task 13 Flask + Zeek dashboard restructure).
+**Last updated:** `2026-12-21` (after extending the prototype from four to six metadata-based threat detectors: added `Encrypted Session Anomaly` and `Data Exfiltration Anomaly`, extended Zeek ingestion and replay for `ssl.log`/`quic.log`, and updated dashboard evidence displays).
 
 ## Project Objective
 
@@ -10,15 +10,15 @@ The system must never capture live traffic, open sockets to monitored networks, 
 
 ## Final Approved Detection Scope
 
-- **In scope (exactly four detection modules):**
+- **In scope (six approved detection modules):**
   1. **DDoS Detection**
   2. **Botnet C2 Beaconing Detection**
   3. **DGA Domain Detection**
   4. **Port Scanning Detection**
+  5. **Encrypted Session Anomaly Detection** (metadata-based TLS/QUIC analysis only; no payload decryption; does not confirm malware)
+  6. **Data Exfiltration Anomaly Detection** (flow-volume asymmetry on `conn.log`; missing reverse-direction bytes treated as unknown; outbound direction never assumed without `local_orig`/`local_resp` or configured internal CIDRs)
 - **Explicitly excluded (out of scope — do not implement placeholders, models, or dashboard entries):**
   1. **DNS Tunnelling**
-  2. **Malware Inside Encrypted Sessions**
-  3. **Data Exfiltration**
 - **Deferred dataset:** `CIC-Bell-DNS-EXF-2021` (do not download or use).
 
 ## Current Development Stage
@@ -85,16 +85,18 @@ The system must never capture live traffic, open sockets to monitored networks, 
 - [`src/ingestion/zeek_runner.py`](../../src/ingestion/zeek_runner.py) — defines `SUPPORTED_EXTENSIONS`, resolves `/opt/zeek/bin/zeek`, runs offline Zeek (`conn.log` and `dns.log` only), and streams merged chronological events.
 - [`src/processing/replay.py`](../../src/processing/replay.py) — allow-listed PCAP discovery, chunked incremental replay manager (`chunk_size=250`), stop support, throughput tracking, and pre-2000 timestamp anomaly warning.
 - [`src/detection/models.py`](../../src/detection/models.py) — standardized `Alert` schema with heuristic `confidence_score` (`0–100`) and severity mapping (`LOW`/`MEDIUM`/`HIGH`).
-- [`src/detection/ddos.py`](../../src/detection/ddos.py), [`src/detection/beaconing.py`](../../src/detection/beaconing.py), [`src/detection/dga.py`](../../src/detection/dga.py), [`src/detection/port_scan.py`](../../src/detection/port_scan.py), [`src/detection/engine.py`](../../src/detection/engine.py) — the four approved rule/heuristic detectors and router.
+- [`src/detection/ddos.py`](../../src/detection/ddos.py), [`src/detection/beaconing.py`](../../src/detection/beaconing.py), [`src/detection/dga.py`](../../src/detection/dga.py), [`src/detection/port_scan.py`](../../src/detection/port_scan.py), [`src/detection/encrypted_session.py`](../../src/detection/encrypted_session.py), [`src/detection/exfiltration.py`](../../src/detection/exfiltration.py), [`src/detection/engine.py`](../../src/detection/engine.py) — the six approved rule/heuristic detectors and router.
 - [`src/web/app.py`](../../src/web/app.py), [`src/web/routes.py`](../../src/web/routes.py), [`src/web/templates/dashboard.html`](../../src/web/templates/dashboard.html), [`src/web/static/css/style.css`](../../src/web/static/css/style.css), [`src/web/static/js/dashboard.js`](../../src/web/static/js/dashboard.js) — Flask backend and dark HTML/CSS/vanilla JS UI.
 
 *(Package `__init__.py` files also exist in `src/ingestion/`, `src/detection/`, `src/processing/`, and `src/web/`. Obsolete `src/pcap/` modules were removed on `2026-12-21`.)*
 
 ## Existing Test Files
 
-- [`tests/test_detectors.py`](../../tests/test_detectors.py) — 5 tests for all four detectors, alert schema, and engine routing.
-- [`tests/test_zeek_runner.py`](../../tests/test_zeek_runner.py) — 4 tests for Zeek command construction, log filtering, caching, error handling, and chronological merge.
-- [`tests/test_web_replay.py`](../../tests/test_web_replay.py) — 3 tests for path traversal rejection, incremental replay + alerts, and Flask dashboard routes/filters.
+- [`tests/test_detectors.py`](../../tests/test_detectors.py) — 5 tests for the original four detectors, alert schema, and six-class engine routing.
+- [`tests/test_encrypted_session.py`](../../tests/test_encrypted_session.py) — 5 tests for deprecated TLS, weak ciphers, benign TLS/missing SNI, QUIC anomalies, missing optional fields, and optional JA3/JA4 fingerprints.
+- [`tests/test_exfiltration.py`](../../tests/test_exfiltration.py) — 4 tests for asymmetric transfers, balanced traffic, missing/zero reverse bytes, and direction classification.
+- [`tests/test_zeek_runner.py`](../../tests/test_zeek_runner.py) — 4 tests for Zeek command construction, approved-log filtering (`conn`/`dns`/`ssl`/`quic`), caching, error handling, and chronological merge.
+- [`tests/test_web_replay.py`](../../tests/test_web_replay.py) — 3 tests for path traversal rejection, incremental replay + alerts (including encrypted-metadata note), and Flask dashboard routes/filters.
 
 *(Obsolete `tests/test_pcap_inventory.py` and `tests/test_pcap_builder.py` were removed on `2026-12-21`.)*
 
@@ -161,6 +163,11 @@ See [`ENVIRONMENT.md`](ENVIRONMENT.md) for complete versions and details.
 - **Builder tests (`TASK-003`, `2026-12-20`):**
   - Initial run: `.venv/bin/python -m pytest -v tests/test_pcap_builder.py` → `11 passed, 3 failed in 10.32s` (all 3 failures were test-assertion issues; fixed in `tests/test_pcap_builder.py`)
   - Final run: `.venv/bin/python -m pytest -v tests/test_pcap_builder.py` → `14 passed, 0 failed in 7.56s`
+- **Complete test suite (Post Six-Detector Extension, `2026-12-21`, Kali WSL2 / Python `3.14.10`):**
+  - Command: `.venv/bin/python -m pytest -v`
+  - Result: **`21 passed in 2.35s`** (0 failed, 0 skipped — `test_detectors.py`: 5, `test_encrypted_session.py`: 5, `test_exfiltration.py`: 4, `test_web_replay.py`: 3, `test_zeek_runner.py`: 4)
+- **Six-detector real-dataset replay smoke test (`2026-12-21`, cached Zeek logs, unthrottled `chunk_size=250`):**
+  - `ctu_botnet42`: `91,180` events (`31,736` conn, `59,381` dns, `63` ssl, `0` quic) in `3.57s` (**`25,539.7 events/sec`**), `345` alerts (`Port Scanning`: `277`, `DGA Domain`: `28`, `Botnet C2 Beaconing`: `17`, `Data Exfiltration Anomaly`: `12`, `Encrypted Session Anomaly`: `11`, `DDoS`: `0`). JA3/JA3S/JA4/JA4S were not emitted by default Zeek `8.0.12`; `quic.log` was absent (2011 capture). All 12 exfiltration alerts reported `direction_classification="unknown"` (`flow-volume asymmetry`).
 - **Complete test suite (Post-Cleanup, `2026-12-21`):**
   - Command: `.venv/bin/python -m pytest -v`
   - Result: **`12 passed in 0.46s`** (0 failed, 0 skipped — `test_detectors.py`: 5, `test_web_replay.py`: 3, `test_zeek_runner.py`: 4; obsolete `test_pcap_inventory.py` [16] and `test_pcap_builder.py` [14] removed)

@@ -1,10 +1,11 @@
 """Incremental PCAP replay manager feeding Zeek events to DetectionEngine.
 
 Processing is strictly offline and passive:
-1. Zeek extracts ``conn.log`` and ``dns.log`` offline (or reuses existing
-   extracted JSON logs for the selected capture, clearly labeled).
+1. Zeek extracts ``conn.log``, ``dns.log``, ``ssl.log``, and ``quic.log``
+   offline (or reuses existing extracted JSON logs for the selected capture,
+   clearly labeled).
 2. Events are read incrementally in chronological order in bounded chunks,
-   passed through the four rule-based detectors, and published to the web
+   passed through the six rule-based detectors, and published to the web
    dashboard with live progress and measured throughput.
 """
 
@@ -25,6 +26,7 @@ from src.ingestion.zeek_runner import (
     SUPPORTED_EXTENSIONS,
     ZeekExtractionError,
     count_json_records,
+    is_cache_complete,
     iter_zeek_events,
     run_zeek_offline,
 )
@@ -71,12 +73,8 @@ def _slug_for_pcap(relative_path: str) -> str:
     return f"{base}_{digest}"
 
 
-def _has_zeek_logs(directory: Path) -> bool:
-    conn = directory / "conn.log"
-    dns = directory / "dns.log"
-    return (conn.is_file() and conn.stat().st_size > 0) or (
-        dns.is_file() and dns.stat().st_size > 0
-    )
+def _has_zeek_logs(directory: Path, pcap_path: Path | None = None) -> bool:
+    return is_cache_complete(directory, pcap_path=pcap_path)
 
 
 def list_available_pcaps(
@@ -105,11 +103,11 @@ def list_available_pcaps(
         alias_rel = _KNOWN_LOG_ALIASES.get(rel)
         if alias_rel:
             alias_path = (project_root / alias_rel).resolve(strict=False)
-            if _has_zeek_logs(alias_path):
+            if _has_zeek_logs(alias_path, pcap_path=resolved):
                 cached_dir = alias_path
         if cached_dir is None:
             slug_dir = out_root / _slug_for_pcap(rel)
-            if _has_zeek_logs(slug_dir):
+            if _has_zeek_logs(slug_dir, pcap_path=resolved):
                 cached_dir = slug_dir
 
         items.append(
@@ -172,6 +170,9 @@ class ReplayManager:
         self._processed_events: int = 0
         self._conn_events: int = 0
         self._dns_events: int = 0
+        self._ssl_events: int = 0
+        self._quic_events: int = 0
+        self._encrypted_metadata_available: bool | None = None
         self._processing_seconds: float = 0.0
         self._wall_seconds: float = 0.0
         self._events_per_second: float = 0.0
@@ -212,6 +213,9 @@ class ReplayManager:
             self._processed_events = 0
             self._conn_events = 0
             self._dns_events = 0
+            self._ssl_events = 0
+            self._quic_events = 0
+            self._encrypted_metadata_available = None
             self._processing_seconds = 0.0
             self._wall_seconds = 0.0
             self._events_per_second = 0.0
@@ -306,19 +310,37 @@ class ReplayManager:
 
             conn_count = count_json_records(bundle.conn_log)
             dns_count = count_json_records(bundle.dns_log)
-            total = conn_count + dns_count
+            ssl_count = count_json_records(bundle.ssl_log)
+            quic_count = count_json_records(bundle.quic_log)
+            total = conn_count + dns_count + ssl_count + quic_count
+            has_encrypted_metadata = (ssl_count + quic_count) > 0
 
             notes: list[str] = []
             if bundle.reused_existing:
                 mode = "cached_zeek_logs"
                 notes.append(
-                    "Reused existing offline Zeek JSON logs (conn.log / dns.log) for this capture."
+                    "Reused existing offline Zeek JSON logs (conn/dns/ssl/quic) for this capture."
                 )
             else:
                 mode = "zeek_offline_extraction"
                 notes.append(
                     f"Offline Zeek extraction completed in {bundle.extraction_seconds:.2f}s "
                     "before incremental event replay began."
+                )
+            if not has_encrypted_metadata:
+                notes.append(
+                    "No TLS (ssl.log) or QUIC (quic.log) metadata records found; "
+                    "encrypted-session analysis had no applicable records."
+                )
+            elif quic_count == 0:
+                notes.append(
+                    f"TLS metadata available ({ssl_count} ssl.log records); "
+                    "no QUIC (quic.log) records present in this capture."
+                )
+            elif ssl_count == 0:
+                notes.append(
+                    f"QUIC metadata available ({quic_count} quic.log records); "
+                    "no TLS (ssl.log) records present in this capture."
                 )
             if pace_ms > 0:
                 notes.append(
@@ -331,6 +353,7 @@ class ReplayManager:
                 self._extraction_mode = mode
                 self._extraction_seconds = bundle.extraction_seconds
                 self._total_events = total
+                self._encrypted_metadata_available = has_encrypted_metadata
                 self._notes = notes
                 self._last_updated = time.time()
 
@@ -338,6 +361,8 @@ class ReplayManager:
             processed = 0
             conn_seen = 0
             dns_seen = 0
+            ssl_seen = 0
+            quic_seen = 0
             processing_elapsed = 0.0
             anomalous_epoch_noted = False
 
@@ -345,7 +370,12 @@ class ReplayManager:
             chunk_count = 0
             chunk_start = time.monotonic()
 
-            for event in iter_zeek_events(bundle.conn_log, bundle.dns_log):
+            for event in iter_zeek_events(
+                bundle.conn_log,
+                bundle.dns_log,
+                ssl_log=bundle.ssl_log,
+                quic_log=bundle.quic_log,
+            ):
                 if stop_event.is_set():
                     break
 
@@ -365,8 +395,12 @@ class ReplayManager:
                 chunk_count += 1
                 if event.event_type == "conn":
                     conn_seen += 1
-                else:
+                elif event.event_type == "dns":
                     dns_seen += 1
+                elif event.event_type == "ssl":
+                    ssl_seen += 1
+                elif event.event_type == "quic":
+                    quic_seen += 1
 
                 if chunk_count >= self.chunk_size:
                     processing_elapsed += time.monotonic() - chunk_start
@@ -374,6 +408,8 @@ class ReplayManager:
                         processed=processed,
                         conn_seen=conn_seen,
                         dns_seen=dns_seen,
+                        ssl_seen=ssl_seen,
+                        quic_seen=quic_seen,
                         processing_elapsed=processing_elapsed,
                         wall_elapsed=time.monotonic() - wall_start,
                         new_alerts=chunk_alerts,
@@ -390,6 +426,8 @@ class ReplayManager:
                 processed=processed,
                 conn_seen=conn_seen,
                 dns_seen=dns_seen,
+                ssl_seen=ssl_seen,
+                quic_seen=quic_seen,
                 processing_elapsed=processing_elapsed,
                 wall_elapsed=time.monotonic() - wall_start,
                 new_alerts=chunk_alerts,
@@ -423,6 +461,8 @@ class ReplayManager:
         processed: int,
         conn_seen: int,
         dns_seen: int,
+        ssl_seen: int,
+        quic_seen: int,
         processing_elapsed: float,
         wall_elapsed: float,
         new_alerts: list[dict[str, Any]],
@@ -432,6 +472,8 @@ class ReplayManager:
             self._processed_events = processed
             self._conn_events = conn_seen
             self._dns_events = dns_seen
+            self._ssl_events = ssl_seen
+            self._quic_events = quic_seen
             self._processing_seconds = processing_elapsed
             self._wall_seconds = wall_elapsed
             self._events_per_second = eps
@@ -473,6 +515,9 @@ class ReplayManager:
                 "processed_events": self._processed_events,
                 "conn_events": self._conn_events,
                 "dns_events": self._dns_events,
+                "ssl_events": self._ssl_events,
+                "quic_events": self._quic_events,
+                "encrypted_metadata_available": self._encrypted_metadata_available,
                 "progress_pct": progress_pct,
                 "processing_seconds": round(self._processing_seconds, 3),
                 "wall_seconds": round(self._wall_seconds, 3),

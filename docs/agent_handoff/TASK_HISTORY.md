@@ -345,3 +345,30 @@ Chronological log of all known development tasks. Pre-conversation setup tasks a
   - `grep` confirmed zero remaining `src.pcap` references in `src/`, `tests/`, or `run.py`.
   - `git diff --check` → clean (exit `0`).
 - **Final status:** Completed — awaiting user review before committing.
+
+---
+
+## Task 15 — Add Encrypted Session Anomaly & Data Exfiltration Anomaly Detectors
+
+- **Date:** `2026-12-21`
+- **Objective:** Extend the working prototype additively from four to six metadata-based threat detection categories without rewriting existing detectors, redesigning the dashboard, decrypting payloads, or installing packages.
+- **Files created:**
+  - `src/detection/encrypted_session.py` (`EncryptedSessionDetector`, `encrypted_session_metadata_v1`)
+  - `src/detection/exfiltration.py` (`ExfiltrationDetector`, `exfiltration_asymmetry_v1`)
+  - `tests/test_encrypted_session.py` (5 unit tests)
+  - `tests/test_exfiltration.py` (4 unit tests)
+- **Files modified:**
+  - `src/ingestion/zeek_runner.py` (extended `ALLOWED_LOG_NAMES`, `ZeekLogBundle`, `_has_usable_logs`, and `iter_zeek_events` for optional `ssl.log` and `quic.log`)
+  - `src/detection/models.py` (added `Encrypted Session Anomaly` and `Data Exfiltration Anomaly` to `VALID_THREAT_CLASSES`)
+  - `src/detection/engine.py` (registered both new detectors and routed `conn`, `dns`, `ssl`, `quic`)
+  - `src/processing/replay.py` (tracked `ssl_events`, `quic_events`, `encrypted_metadata_available`, and clear absence notes)
+  - `src/web/templates/dashboard.html`, `src/web/static/css/style.css`, `src/web/static/js/dashboard.js` (updated copy, event breakdown, bar label width, and alert-detail metadata highlight panels)
+  - `tests/test_detectors.py`, `tests/test_zeek_runner.py`, `tests/test_web_replay.py` (updated for 6 classes and `ssl`/`quic` handling)
+  - `AGENTS.md`, `docs/agent_handoff/ARCHITECTURE.md`, `docs/agent_handoff/PROJECT_STATE.md`, `docs/agent_handoff/NEXT_AGENT_START_HERE.md`, `docs/agent_handoff/TASK_HISTORY.md`
+- **Dependencies added:** None.
+- **Verification results (Kali WSL2, Python `3.14.10`, Zeek `8.0.12`):**
+  - `.venv/bin/python -m pytest -v` → **`21 passed in 2.35s`** (0 failed, 0 skipped).
+  - CTU Botnet 42 cached-log smoke test via Flask `test_client()`: `91,180` events (`31,736` conn, `59,381` dns, `63` ssl, `0` quic) in `3.57s` (`25,539.7 events/sec`); `345` alerts (`Port Scanning`: `277`, `DGA Domain`: `28`, `Botnet C2 Beaconing`: `17`, `Data Exfiltration Anomaly`: `12`, `Encrypted Session Anomaly`: `11`, `DDoS`: `0`).
+  - JA3/JA3S/JA4/JA4S were not emitted by default Zeek `8.0.12` in `ctu_botnet42`'s `ssl.log`; `quic.log` was absent (2011 capture).
+  - All 12 `Data Exfiltration Anomaly` alerts on CTU Botnet 42 reported `direction_classification="unknown"` (`flow-volume asymmetry`) because Zeek `local_orig`/`local_resp` were `False` for `147.32.84.165`.
+- **Final status:** Completed — uncommitted, awaiting user review.
